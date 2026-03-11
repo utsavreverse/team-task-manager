@@ -1,0 +1,52 @@
+from functools import lru_cache
+from typing import List
+
+from pydantic import AnyUrl
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+class Settings(BaseSettings):
+    """
+    This class defines Pydantic validation for the env variables that used in
+    rest of the project.
+    This will assure the used enviroment variables are properly defined 
+    and have proper values.
+    """
+    # Basic App Config
+    PROJECT_NAME: str = "Team Task Manager API"
+    VERSION: str = "1.0.0"
+    ENVIRONMENT: str = "development"  # production, staging, development
+    DEBUG: bool = False
+
+    # CORS Configuration
+    BACKEND_CORS_ORIGINS: List[str] = []
+
+    # Database & Redis - AnyUrl enforces pattern validation at startup time
+    DATABASE_URL: AnyUrl 
+    REDIS_URL: AnyUrl
+
+    # JWT Authentication
+    JWT_SECRET: str
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+    
+    # Logging
+    LOG_LEVEL: str = "INFO"
+
+    # Pydantic V2 Configuration
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        # Important for prod: ignore system env vars we didn't explicitly define
+        extra="ignore", 
+    )
+
+#catching the enviroment variables for the future uses 
+@lru_cache()
+def get_settings() -> Settings:
+    """
+    This function returns the settings object.
+    It uses lru_cache to cache the settings object so that it is not created
+    more than once.
+    """
+    return Settings()
