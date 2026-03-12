@@ -14,5 +14,6 @@ dependencies = [
     "redis>=7.3.0",
     "sqlmodel>=0.0.37",
     "structlog>=25.5.0",
+    "uuid6>=2025.0.1",
     "uvicorn>=0.41.0",
 ]
