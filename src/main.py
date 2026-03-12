@@ -9,6 +9,7 @@ from src.core.logging import setup_logging
 
 logger = structlog.get_logger()
 
+
 def create_app() -> FastAPI:
     """Initialize the FastAPI application and configure its dependencies."""
     # Run the structlog setup before the app starts handling requests
@@ -42,13 +43,13 @@ def create_app() -> FastAPI:
 
         # 3. Time the execution
         start_time = time.perf_counter()
-        
+
         # 4. Process the request through the rest of the application
         response = await call_next(request)
-        
+
         # 5. Measure duration
         process_time = time.perf_counter() - start_time
-        duration_ms = round(process_time * 1000, 2) #roundoff to 2 decimal places
+        duration_ms = round(process_time * 1000, 2)  # roundoff to 2 decimal places
 
         # 6. Inject Header
         response.headers["X-Request-ID"] = request_id
@@ -65,5 +66,6 @@ def create_app() -> FastAPI:
         return response
 
     return app
+
 
 app = create_app()
