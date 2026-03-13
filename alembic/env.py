@@ -5,8 +5,11 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+# Imported SQLModel for the metadata and models to be included in the migration context
 from sqlmodel import SQLModel
 from src.core.config import get_settings
+
+# Fetching all the models to ensure they are registered with SQLModel.metadata
 from src.models import *
 
 from alembic import context
@@ -16,6 +19,8 @@ from alembic import context
 config = context.config
 
 settings = get_settings()
+
+# Configuring link of database URL from settings to alembic configuration
 config.set_main_option("sqlalchemy.url", str(settings.DATABASE_URL))
 
 # Interpret the config file for Python logging.
@@ -23,16 +28,8 @@ config.set_main_option("sqlalchemy.url", str(settings.DATABASE_URL))
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
 
-# add your model's MetaData object here
-# for 'autogenerate' support
-# from myapp import mymodel
-# target_metadata = mymodel.Base.metadata
+# added target_metadata as SQLModel's metadata
 target_metadata = SQLModel.metadata
-
-# other values from the config, defined by the needs of env.py,
-# can be acquired:
-# my_important_option = config.get_main_option("my_important_option")
-# ... etc.
 
 
 def run_migrations_offline() -> None:
