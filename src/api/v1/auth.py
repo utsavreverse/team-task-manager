@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi_limiter.depends import RateLimiter
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
 from src.db.session import get_db
@@ -19,7 +20,11 @@ from uuid import UUID
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", response_model=UserRead)
+@router.post(
+    "/register",
+    response_model=UserRead,
+    dependencies=[Depends(RateLimiter(times=5, seconds=3600))],
+)
 async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     """
     This endpoint is used to register a new user. It takes the email and password from the frontend,
@@ -44,7 +49,11 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     return new_user
 
 
-@router.post("/login", response_model=Token)
+@router.post(
+    "/login",
+    response_model=Token,
+    dependencies=[Depends(RateLimiter(times=5, seconds=300))],
+)
 async def login(user_in: LoginRequest, db: AsyncSession = Depends(get_db)):
     """
     This endpoint is used to login a user. It takes the email and password from the frontend, verifies the
@@ -104,7 +113,11 @@ async def login(user_in: LoginRequest, db: AsyncSession = Depends(get_db)):
     }
 
 
-@router.post("/refresh", response_model=Token)
+@router.post(
+    "/refresh",
+    response_model=Token,
+    dependencies=[Depends(RateLimiter(times=20, seconds=60))],
+)
 async def refresh(refresh_token: RefreshRequest, db: AsyncSession = Depends(get_db)):
     """
     This endpoint is used to refresh the access token using a valid refresh token. It takes the refresh token

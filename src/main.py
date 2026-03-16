@@ -7,8 +7,22 @@ from fastapi import FastAPI, Request
 from src.core.exceptions import global_exception_handler
 from src.core.logging import setup_logging
 
+from contextlib import asynccontextmanager
+from fastapi_limiter import FastAPILimiter
+from src.core.rate_limit import init_rate_limiter
+from src.api.v1.auth import router as auth_router
+
 logger = structlog.get_logger()
 
+# This will define the lifespan of the application, which is used to initialize
+#the rate limiter before the app starts handling requests.
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_rate_limiter()
+    try:
+        yield
+    finally:
+        await FastAPILimiter.close()
 
 def create_app() -> FastAPI:
     """Initialize the FastAPI application and configure its dependencies."""
@@ -19,10 +33,14 @@ def create_app() -> FastAPI:
         title="Team Task Manager API",
         version="1.0.0",
         description="A production grade task management API made with the FastAPI framework.",
+        lifespan=lifespan,
     )
 
     # Register the exception handler
     app.add_exception_handler(Exception, global_exception_handler)
+
+    # Register routers
+    app.include_router(auth_router)
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
