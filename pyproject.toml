@@ -16,4 +16,5 @@ dependencies = [
     "structlog>=25.5.0",
     "uuid6>=2025.0.1",
     "uvicorn>=0.41.0",
+    "zxcvbn>=4.5.0",
 ]
