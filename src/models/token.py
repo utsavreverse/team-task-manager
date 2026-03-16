@@ -33,12 +33,12 @@ class Token(SQLModel, table=True):
         """,
         foreign_key="user.id",
     )
-    refresh_token: str = Field(
-        title="Refresh Token",
+    jti: UUID = Field(
+        title="JWT ID",
         description="""
-        This field will store the refresh token of a user.
-        It is a required and unique field that cannot be null.
-        """,
+        This field will store the UUID of the token which is generated at the time of token creation.
+        This field is used to uniquely identify the token and to check if the token has been revoked or not.
+        It is a required field and cannot be null.""",
         unique=True,
         index=True,
     )
