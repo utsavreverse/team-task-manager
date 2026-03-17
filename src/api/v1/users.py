@@ -4,7 +4,7 @@ from sqlmodel import select
 from uuid import UUID
 
 from src.db.session import get_db
-from src.api.dependencies import require_admin, require_manager
+from src.api.dependencies import require_manager
 from src.models.user import User, Role
 from src.schemas.user import UserRead, UserRoleUpdate
 
