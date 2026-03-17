@@ -1,4 +1,4 @@
-from __future__ import annotations
+from typing import TYPE_CHECKING, Optional
 
 from sqlmodel import Field, SQLModel, Relationship
 from uuid import UUID
@@ -7,6 +7,10 @@ from uuid import UUID
 # so used the uuid6 package which provides uuid7 functionality.
 from uuid6 import uuid7
 
+# Specifying the type checking for the User model to avoid circular imports
+# when defining relationships in the Audit model.
+if TYPE_CHECKING:
+    from models.user import User
 
 class Token(SQLModel, table=True):
     """
@@ -56,4 +60,4 @@ class Token(SQLModel, table=True):
     # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
-    user: "User" | None = Relationship(back_populates="tokens")  # type: ignore
+    user: Optional["User"] = Relationship(back_populates="tokens") # type: ignore

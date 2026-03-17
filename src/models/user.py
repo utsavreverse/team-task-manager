@@ -1,4 +1,4 @@
-from __future__ import annotations
+from typing import TYPE_CHECKING
 
 from sqlmodel import Field, SQLModel, Relationship
 from pydantic import EmailStr
@@ -9,6 +9,12 @@ from uuid import UUID
 # so used the uuid6 package which provides uuid7 functionality.
 from uuid6 import uuid7
 
+# Specifying the type checking for the User model to avoid circular imports
+# when defining relationships in the Audit model.
+if TYPE_CHECKING:
+    from models.task import Task
+    from models.token import Token
+    from models.audit import Audit
 
 class Role(StrEnum):
     """
