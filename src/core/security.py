@@ -1,5 +1,5 @@
 from datetime import timedelta
-from passlib.context import CryptContext
+import bcrypt
 from datetime import datetime, timezone
 import jwt
 from uuid import uuid4
@@ -17,23 +17,19 @@ class TokenType(StrEnum):
 # Getting the settings object to access the env variables
 settings = get_settings()
 
-# Using bcrypt for hashing the passwords and setting the deprecated to auto
-# to handle the deprecation warnings in future versions of passlib.
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
 
 def get_password_hash(password: str) -> str:
     """This function takes a plain password as input and returns the hashed password using
     bcrypt algorithm."""
 
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """This function takes a plain password and a hashed password as input and returns True
     if the plain password matches the hashed password, otherwise returns False."""
 
-    return pwd_context.verify(plain_password, hashed_password)
+    return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
 
 
 def create_access_token(subject: UUID, expires_delta: timedelta | None = None) -> str:
