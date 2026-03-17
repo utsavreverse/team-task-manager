@@ -10,7 +10,9 @@ from src.core.logging import setup_logging
 from contextlib import asynccontextmanager
 from fastapi_limiter import FastAPILimiter
 from src.core.rate_limit import init_rate_limiter
+
 from src.api.v1.auth import router as auth_router
+from src.api.v1.users import router as users_router
 
 logger = structlog.get_logger()
 
@@ -41,6 +43,7 @@ def create_app() -> FastAPI:
 
     # Register routers
     app.include_router(auth_router)
+    app.include_router(users_router)
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
