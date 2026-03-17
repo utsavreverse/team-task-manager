@@ -3,7 +3,7 @@ import re
 from zxcvbn import zxcvbn
 from uuid import UUID
 
-# Assuming you import Role from your models
+# Importing the role from the user model
 from src.models.user import Role
 
 
@@ -60,4 +60,12 @@ class UserRead(BaseModel):
 
     id: UUID
     email: EmailStr
+    role: Role
+
+
+class UserRoleUpdate(BaseModel):
+    """
+    Schema for updating the role of the user
+    """
+
     role: Role
