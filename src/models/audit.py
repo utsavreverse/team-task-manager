@@ -1,4 +1,4 @@
-from __future__ import annotations
+from typing import TYPE_CHECKING, Optional
 
 from sqlmodel import SQLModel, Field, Relationship
 from uuid import UUID
@@ -11,6 +11,11 @@ from datetime import datetime, timezone
 # Importing the Status enum from task model to use it in the Audit model for previous_status and new_status fields.
 from src.models.task import Status
 
+# Specifying the type checking for the User and Task models to avoid circular imports
+# when defining relationships in the Audit model.
+if TYPE_CHECKING:
+    from models.user import User
+    from models.task import Task
 
 class Audit(SQLModel, table=True):
     """
@@ -75,5 +80,5 @@ class Audit(SQLModel, table=True):
     # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
-    user: "User" | None = Relationship(back_populates="audits")  # type: ignore
-    task: "Task" | None = Relationship(back_populates="audits")  # type: ignore
+    user: Optional["User"] = Relationship(back_populates="audits") #type:ignore
+    task: Optional["Task"] = Relationship(back_populates="audits") #type:ignore
