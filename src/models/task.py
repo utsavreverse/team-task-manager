@@ -1,4 +1,4 @@
-from __future__ import annotations
+from typing import TYPE_CHECKING, Optional
 
 from sqlmodel import Field, SQLModel, Relationship
 from uuid import UUID
@@ -9,6 +9,11 @@ from uuid6 import uuid7
 from enum import StrEnum
 from datetime import datetime
 
+# Specifying the type checking for the User and Audit models to avoid circular imports
+# when defining relationships in the Audit model.
+if TYPE_CHECKING:
+    from models.user import User
+    from models.audit import Audit
 
 class Status(StrEnum):
     """
@@ -91,4 +96,4 @@ class Task(SQLModel, table=True):
     # This will map the relationships between models
     audits: list["Audit"] = Relationship(back_populates="task") # type: ignore
 
-    user: "User" | None = Relationship(back_populates="tasks")  # type: ignore
+    user: Optional["User"] = Relationship(back_populates="tasks") # type: ignore
