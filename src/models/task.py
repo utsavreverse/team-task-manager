@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from models.user import User
     from models.audit import Audit
 
+
 class Status(StrEnum):
     """
     Enum for the status of a task.
@@ -81,6 +82,16 @@ class Task(SQLModel, table=True):
         default=None,
         foreign_key="user.id",
     )
+    assigned_by_id: UUID | None = Field(
+        title="ID of the User who Assigned the Task",
+        description="""
+        This field is a foreign key that references the `id` field in the `User` model.
+        It indicates which user assigned the task.
+        It is an optional field and can be null.
+        """,
+        default=None,
+        foreign_key="user.id",
+    )
     due_date: datetime = Field(
         title="Due Date of the Task",
         description="""
@@ -94,6 +105,6 @@ class Task(SQLModel, table=True):
     # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
-    audits: list["Audit"] = Relationship(back_populates="task") # type: ignore
+    audits: list["Audit"] = Relationship(back_populates="task")  # type: ignore
 
-    user: Optional["User"] = Relationship(back_populates="tasks") # type: ignore
+    user: Optional["User"] = Relationship(back_populates="tasks")  # type: ignore
