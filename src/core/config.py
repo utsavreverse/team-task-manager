@@ -1,6 +1,9 @@
 from functools import lru_cache
 from typing import List
 
+from pathlib import Path
+from typing import Literal
+
 from pydantic import AnyUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -16,7 +19,9 @@ class Settings(BaseSettings):
     # Basic App Config
     PROJECT_NAME: str = "Team Task Manager API"
     VERSION: str = "1.0.0"
-    ENVIRONMENT: str = "development"  # production, staging, development
+    ENVIRONMENT: Literal["development", "staging", "production"] = (
+        "development"  # ADDITION
+    )
     DEBUG: bool = False
 
     # CORS Configuration
@@ -34,7 +39,9 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     # Logging
-    LOG_LEVEL: str = "INFO"
+    LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    LOGGING_PATH: Path = Path("/app/logs")
+    LOGGING_FILE_NAME: str = "api_permanent.log"
 
     # Pydantic V2 Configuration
     model_config = SettingsConfigDict(
