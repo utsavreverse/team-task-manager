@@ -72,6 +72,16 @@ class User(SQLModel, table=True):
     # String literal is not allowed with OR(|) operator, so imported the annotations from __future__
     # to use the string literal for forward reference of the User and Task models.
 
+    # This will map relationship, add this to avoid errors
+    assigned_tasks: list["Task"] = Relationship(
+        back_populates="assignee",
+        sa_relationship_kwargs={"foreign_keys": "[Task.assigned_to_id]"}
+    )
+    created_tasks: list["Task"] = Relationship(
+        back_populates="assigner",
+        sa_relationship_kwargs={"foreign_keys": "[Task.assigned_by_id]"}
+    )
+
     # This will map the relationships between models
     tasks: list["Task"] = Relationship(back_populates="user")  # type: ignore
     tokens: list["Token"] = Relationship(back_populates="user")  # type: ignore

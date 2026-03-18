@@ -109,4 +109,12 @@ class Task(SQLModel, table=True):
     # This will map the relationships between models
     audits: list["Audit"] = Relationship(back_populates="task")  # type: ignore
 
-    user: Optional["User"] = Relationship(back_populates="tasks")  # type: ignore
+    # Map models for avoid the errors
+    assignee: Optional["User"] = Relationship(
+        back_populates="assigned_tasks",
+        sa_relationship_kwargs={"foreign_keys": "[Task.assigned_to_id]"},
+    )
+    assigner: Optional["User"] = Relationship(
+        back_populates="created_tasks",
+        sa_relationship_kwargs={"foreign_keys": "[Task.assigned_by_id]"},
+    )
