@@ -112,6 +112,13 @@ async def update_task(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Members cannot set task status to {task_update.status}",
             )
+        
+        # Add logic to prevent members from updating task info
+        if task_update.title is not None or task_update.description is not None or task_update.due_date is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only update the status of the task.",
+            )
 
     update_data = task_update.model_dump(exclude_unset=True)
     for key, value in update_data.items():
