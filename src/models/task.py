@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, Optional
 
+from sqlalchemy import Column, DateTime
 from sqlmodel import Field, SQLModel, Relationship
 from uuid import UUID
 
@@ -99,6 +100,7 @@ class Task(SQLModel, table=True):
         It will take the date and time value.
         It is a required field and cannot be null.
         """,
+        sa_column=Column(DateTime(timezone=True)),
     )
 
     # String literal is not allowed with OR(|) operator, so imported the annotations from __future__

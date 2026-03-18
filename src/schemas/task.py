@@ -1,5 +1,4 @@
-from pydantic import BaseModel, Field
-from datetime import datetime
+from pydantic import BaseModel, Field, AwareDatetime
 from uuid import UUID
 from typing import Optional
 
@@ -13,7 +12,7 @@ class TaskBase(BaseModel):
 
     title: str = Field(max_length=255)
     description: Optional[str] = None
-    due_date: datetime
+    due_date: AwareDatetime
 
 
 class TaskCreate(TaskBase):
@@ -43,7 +42,7 @@ class TaskUpdate(BaseModel):
     title: Optional[str] = Field(None, max_length=255)
     description: Optional[str] = None
     status: Optional[Status] = None
-    due_date: Optional[datetime] = None
+    due_date: Optional[AwareDatetime] = None
 
 
 class TaskRead(TaskBase):
