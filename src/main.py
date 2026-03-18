@@ -62,6 +62,13 @@ def create_app() -> FastAPI:
         # 3. Time the execution
         start_time = time.perf_counter()
 
+        # Add the logger before the request
+        logger.info(
+            "request_started",
+            method=request.method,
+            path=request.url.path,
+        )
+
         # 4. Process the request through the rest of the application
         response = await call_next(request)
 
@@ -72,13 +79,17 @@ def create_app() -> FastAPI:
         # 6. Inject Header
         response.headers["X-Request-ID"] = request_id
 
-        # 7. Log the completed request
+        # 7. Fetch client IP (if available) for logging purposes
+        client_ip = request.client.host if request.client else None
+
+        # 8. Log the completed request
         logger.info(
             "request_completed",
             method=request.method,
             path=request.url.path,
             status=response.status_code,
             duration_ms=duration_ms,
+            client_ip=client_ip,
         )
 
         return response
