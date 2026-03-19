@@ -1,10 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, status, Response
+from fastapi import APIRouter, Depends, HTTPException, status, Response, Form
+from fastapi.security import OAuth2PasswordRequestForm
 from fastapi_limiter.depends import RateLimiter
+import jwt
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
+from uuid import UUID
+
 from src.db.session import get_db
 from src.schemas.user import UserCreate, UserRead
-from src.schemas.token import Token, LoginRequest, RefreshRequest
+from src.schemas.token import Token
 from src.core.security import (
     get_password_hash,
     verify_password,
@@ -15,11 +19,12 @@ from src.core.security import (
 )
 from src.models.user import User
 from src.models.token import Token as DBToken
-from uuid import UUID
+
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
+# This will take data in application/json format
 @router.post(
     "/register",
     response_model=UserRead,
@@ -49,12 +54,15 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     return new_user
 
 
+# This will take data in application/x-www-form-urlencoded format
 @router.post(
     "/login",
     response_model=Token,
     dependencies=[Depends(RateLimiter(times=5, seconds=300))],
 )
-async def login(user_in: LoginRequest, db: AsyncSession = Depends(get_db)):
+async def login(
+    form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)
+):
     """
     This endpoint is used to login a user. It takes the email and password from the frontend, verifies the
     credentials, revokes any existing tokens for the user, generates new access and refresh tokens,
@@ -62,19 +70,12 @@ async def login(user_in: LoginRequest, db: AsyncSession = Depends(get_db)):
     """
 
     # Drag the user from the database using the email provided in the login request
-    stmt_verify = select(User).where(User.email == user_in.email)
+    stmt_verify = select(User).where(User.email == form_data.username)
     result_user = await db.exec(stmt_verify)
     user = result_user.first()
 
-    # Validate user existence
-    if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
-        )
-
-    # Validate user's email and password correctness
-    if not verify_password(user_in.password, user.hashed_password):
+    # Validate user existence and password correctness
+    if not user or not verify_password(form_data.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Incorrect email or password",
@@ -113,12 +114,17 @@ async def login(user_in: LoginRequest, db: AsyncSession = Depends(get_db)):
     }
 
 
+# This will take data in application/x-www-form-urlencoded format
 @router.post(
     "/refresh",
     response_model=Token,
     dependencies=[Depends(RateLimiter(times=20, seconds=60))],
 )
-async def refresh(refresh_token: RefreshRequest, db: AsyncSession = Depends(get_db)):
+async def refresh(
+    grant_type: str = Form(pattern="refresh_token"),
+    refresh_token: str = Form(),
+    db: AsyncSession = Depends(get_db),
+):
     """
     This endpoint is used to refresh the access token using a valid refresh token. It takes the refresh token
     from the frontend, validates it, revokes the old refresh token, generates new access and refresh tokens,
@@ -126,7 +132,14 @@ async def refresh(refresh_token: RefreshRequest, db: AsyncSession = Depends(get_
     """
 
     # Decode the refresh token to get the payload and extract the JTI from it
-    payload = decode_token(refresh_token.refresh_token, type=TokenType.refresh)
+    try:
+        payload = decode_token(refresh_token, type=TokenType.refresh)
+    except jwt.PyJWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token is invalid or expired",
+        )
+
     jti = UUID(payload["jti"])
 
     # Fetch the token from the database using the JTI and check if it exists and is not revoked
@@ -135,12 +148,7 @@ async def refresh(refresh_token: RefreshRequest, db: AsyncSession = Depends(get_
     existing_token = result.first()
 
     # If the token does not exist or is already revoked, raise an error
-    if not existing_token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Token."
-        )
-
-    if existing_token.revoked_status:
+    if not existing_token or existing_token.revoked_status:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid Token."
         )
@@ -148,7 +156,6 @@ async def refresh(refresh_token: RefreshRequest, db: AsyncSession = Depends(get_
     # Revoke the old refresh token
     existing_token.revoked_status = True
     db.add(existing_token)
-    await db.commit()
 
     # Generate new access and refresh tokens for the user
     new_access_token = create_access_token(subject=existing_token.user_id)
@@ -170,15 +177,27 @@ async def refresh(refresh_token: RefreshRequest, db: AsyncSession = Depends(get_
     }
 
 
-@router.post("/logout")
-async def logout(refresh_request: RefreshRequest, db: AsyncSession = Depends(get_db)):
+# This will take data in application/x-www-form-urlencoded format
+@router.post("/logout", dependencies=[Depends(RateLimiter(times=2, seconds=60))])
+async def logout(
+    token: str = Form(),
+    token_type_hint: str | None = Form(default=None),
+    db: AsyncSession = Depends(get_db),
+):
     """
     This endpoint is used to logout a user by revoking the refresh token. It takes the refresh token from the frontend,
     validates it, and revokes it in the database so that it can no longer be used to refresh access tokens.
     """
 
     # Decode the refresh token to get the payload and extract the JTI from it
-    payload = decode_token(refresh_request.refresh_token, type=TokenType.refresh)
+    try:
+        payload = decode_token(token, type=TokenType.refresh)
+    except jwt.PyJWTError:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token is invalid or expired",
+        )
+
     jti = UUID(payload["jti"])
 
     # Fetch the token from the database using the JTI and check if it exists and is not revoked
