@@ -83,5 +83,9 @@ class Audit(SQLModel, table=True):
     # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
-    user: Optional["User"] = Relationship(back_populates="audits")  # type:ignore
-    task: Optional["Task"] = Relationship(back_populates="audits")  # type:ignore
+    user: Optional["User"] = Relationship(
+        back_populates="audits", sa_relationship_kwargs={"lazy": "selectin"}
+    )
+    task: Optional["Task"] = Relationship(
+        back_populates="audits", sa_relationship_kwargs={"lazy": "selectin"}
+    )

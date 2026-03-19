@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Response
+from src.models.task_assignment import TaskAssignment
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
 from uuid import UUID
@@ -27,7 +28,7 @@ async def create_task(
     """
 
     # Dictionary dump to the Task model and set the assigned by id to current user id
-    new_task = Task(**task_in.model_dump(), assigned_by_id=current_user.id)
+    new_task = Task(**task_in.model_dump(), created_by_id=current_user.id)
 
     db.add(new_task)
     await db.commit()
@@ -49,12 +50,15 @@ async def list_tasks(
     # If the current user is member return only tasks assigned to them
     # If it is admin or manager return list of all tasks
     if current_user.role == Role.member:
-        stmt = select(Task).where(Task.assigned_to_id == current_user.id)
+        # Fetch only tasks where the member has a TaskAssignment associated with it
+        stmt = select(Task).where(
+            Task.assignments.any(TaskAssignment.user_id == current_user.id)
+        )
     else:
         stmt = select(Task)
 
     result = await db.exec(stmt)
-    return result.all()
+    return result.unique().all()
 
 
 @router.get("/assigned", response_model=list[TaskRead])
@@ -68,9 +72,12 @@ async def list_assigned_tasks(
     """
 
     # Managers/Admins see tasks they assigned to other people
-    stmt = select(Task).where(Task.assigned_by_id == current_user.id)
+    stmt = select(Task).where(
+        Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id)
+    )
+
     result = await db.exec(stmt)
-    return result.all()
+    return result.unique().all()
 
 
 @router.patch("/{task_id}", response_model=TaskRead)
@@ -98,8 +105,12 @@ async def update_task(
         )
 
     if current_user.role == Role.member:
-        # Members can only update their own assigned tasks
-        if task.assigned_to_id != current_user.id:
+        # Verify the user exists inside the task's assignment records
+        is_assigned = any(
+            assignment.user_id == current_user.id for assignment in task.assignments
+        )
+
+        if not is_assigned:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Not enough permissions to update this task",
@@ -112,9 +123,13 @@ async def update_task(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Members cannot set task status to {task_update.status}",
             )
-        
+
         # Add logic to prevent members from updating task info
-        if task_update.title is not None or task_update.description is not None or task_update.due_date is not None:
+        if (
+            task_update.title is not None
+            or task_update.description is not None
+            or task_update.due_date is not None
+        ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You can only update the status of the task.",
@@ -151,23 +166,90 @@ async def assign_task(
             status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
         )
 
-    # Fetch User to see if they exist
-    user_stmt = select(User).where(User.id == assignment.assigned_to_id)
-    user_result = await db.exec(user_stmt)
-    target_user = user_result.first()
+    # Fetch Users to ensure all requested users are valid
 
-    if not target_user:
+    # As a safer side checking if they all exist
+    user_stmt = select(User).where(User.id.in_(assignment.assignee_ids))
+    user_result = await db.exec(user_stmt)
+    found_users = user_result.all()
+
+    # De duplication using set
+    requested_ids = set(assignment.assignee_ids)
+
+    if len(found_users) != len(requested_ids):
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail="Target user not found"
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="One or more target users not found",
         )
 
-    # Apply assignment
-    task.assigned_to_id = assignment.assigned_to_id
-    task.assigned_by_id = current_user.id
+    # Preserve current assignments, only add new ones
+    current_assignee_ids = {a.user_id for a in task.assignments}
+
+    for uid in requested_ids:
+        if uid not in current_assignee_ids:
+            new_assignment = TaskAssignment(
+                task_id=task.id, user_id=uid, assigned_by_id=current_user.id
+            )
+            task.assignments.append(new_assignment)
 
     db.add(task)
     await db.commit()
     await db.refresh(task)
+    return task
+
+
+@router.patch("/{task_id}/unassign", response_model=TaskRead)
+async def unassign_task(
+    task_id: UUID,
+    unassignment: TaskAssign,  # We can reuse the same schema!
+    current_user: User = Depends(require_manager),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    This endpoint allows Managers and Admins to unassign users from a task.
+    """
+
+    stmt = select(Task).where(Task.id == task_id)
+    result = await db.exec(stmt)
+    task = result.first()
+
+    if not task:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
+        )
+
+    # De-duplicate IDs
+    ids_to_remove = set(unassignment.assignee_ids)
+
+    # Fetch the IDs of all users CURRENTLY assigned to the task
+    current_assignee_ids = {assignment.user_id for assignment in task.assignments}
+
+    # Check if the provided IDs are actually a subset of the currently assigned IDs
+    if not ids_to_remove.issubset(current_assignee_ids):
+
+        # Figure out exactly which IDs aren't assigned to put in the error!
+        missing_ids = ids_to_remove - current_assignee_ids
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot unassign. The following users are not currently assigned to this task: {missing_ids}",
+        )
+
+    # Filter the assignments array to keep only the ones NOT in ids_to_remove
+    assignments_to_keep = []
+    for assignment in task.assignments:
+        if assignment.user_id in ids_to_remove:
+            # We must explicitly delete the row from the database
+            await db.delete(assignment)
+        else:
+            assignments_to_keep.append(assignment)
+
+    # Update the object's relationships
+    task.assignments = assignments_to_keep
+
+    db.add(task)
+    await db.commit()
+    await db.refresh(task)
+
     return task
 
 

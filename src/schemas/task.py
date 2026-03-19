@@ -1,6 +1,6 @@
 from pydantic import BaseModel, Field, AwareDatetime
 from uuid import UUID
-from typing import Optional
+from typing import Optional, List
 
 from src.models.task import Status
 
@@ -30,7 +30,7 @@ class TaskAssign(BaseModel):
     containing the ID of the user to whom the task will be assigned.
     """
 
-    assigned_to_id: UUID
+    assignee_ids: List[UUID]
 
 
 class TaskUpdate(BaseModel):
@@ -45,6 +45,15 @@ class TaskUpdate(BaseModel):
     due_date: Optional[AwareDatetime] = None
 
 
+class AssignmentRead(BaseModel):
+    """
+    This schema will be used to map the assignees with the assigners
+    """
+
+    user_id: UUID
+    assigned_by_id: UUID
+
+
 class TaskRead(TaskBase):
     """
     Schema for returning the data from the endpoint.
@@ -52,8 +61,8 @@ class TaskRead(TaskBase):
 
     id: UUID
     status: Status
-    assigned_to_id: Optional[UUID] = None
-    assigned_by_id: Optional[UUID] = None
+    created_by_id: UUID
+    assignments: List[AssignmentRead] = Field(default_factory=list)
 
     class Config:
         from_attributes = (

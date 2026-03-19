@@ -15,6 +15,8 @@ if TYPE_CHECKING:
     from models.task import Task
     from models.token import Token
     from models.audit import Audit
+    from models.task_assignment import TaskAssignment
+
 
 class Role(StrEnum):
     """
@@ -73,16 +75,22 @@ class User(SQLModel, table=True):
     # to use the string literal for forward reference of the User and Task models.
 
     # This will map relationship, add this to avoid errors
-    assigned_tasks: list["Task"] = Relationship(
-        back_populates="assignee",
-        sa_relationship_kwargs={"foreign_keys": "[Task.assigned_to_id]"}
-    )
+
+    # Updated tracking of created tasks
     created_tasks: list["Task"] = Relationship(
-        back_populates="assigner",
-        sa_relationship_kwargs={"foreign_keys": "[Task.assigned_by_id]"}
+        back_populates="creator",
+        sa_relationship_kwargs={"foreign_keys": "[Task.created_by_id]", "lazy": "selectin"},
+    )
+    # New task assignments track!
+    assignments: list["TaskAssignment"] = Relationship(
+        back_populates="user",
+        sa_relationship_kwargs={"foreign_keys": "[TaskAssignment.user_id]", "lazy": "selectin", "cascade": "all, delete-orphan"},
     )
 
     # This will map the relationships between models
-    tasks: list["Task"] = Relationship(back_populates="user")  # type: ignore
-    tokens: list["Token"] = Relationship(back_populates="user")  # type: ignore
-    audits: list["Audit"] = Relationship(back_populates="user")  # type: ignore
+    tokens: list["Token"] = Relationship(
+        back_populates="user", sa_relationship_kwargs={"lazy": "selectin"}
+    )  # type: ignore
+    audits: list["Audit"] = Relationship(
+        back_populates="user", sa_relationship_kwargs={"lazy": "selectin"}
+    )  # type: ignore

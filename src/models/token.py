@@ -60,4 +60,6 @@ class Token(SQLModel, table=True):
     # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
-    user: Optional["User"] = Relationship(back_populates="tokens") # type: ignore
+    user: Optional["User"] = Relationship(
+        back_populates="tokens", sa_relationship_kwargs={"lazy": "selectin"}
+    )

@@ -8,3 +8,4 @@ from .user import User
 from .task import Task
 from .token import Token
 from .audit import Audit
+from .task_assignment import TaskAssignment
