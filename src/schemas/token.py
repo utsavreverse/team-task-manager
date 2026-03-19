@@ -21,18 +21,3 @@ class TokenPayload(BaseModel):
     sub: str | None = None
     exp: int | None = None
     jti: str | None = None
-
-
-class LoginRequest(BaseModel):
-    """
-    This schema is used to take the login request data from the frontend
-    """
-    email: EmailStr
-    password: str
-
-
-class RefreshRequest(BaseModel):
-    """
-    This schema is used to take the refresh token from the frontend
-    """
-    refresh_token: str
