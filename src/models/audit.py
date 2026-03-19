@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, Optional
 
+from sqlalchemy import Column, DateTime
 from sqlmodel import SQLModel, Field, Relationship
 from uuid import UUID
 
@@ -16,6 +17,7 @@ from src.models.task import Status
 if TYPE_CHECKING:
     from models.user import User
     from models.task import Task
+
 
 class Audit(SQLModel, table=True):
     """
@@ -74,11 +76,16 @@ class Audit(SQLModel, table=True):
         It will be automatically set to the current date and time when a new audit entry is created.
         """,
         default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True)),
     )
 
     # String literal is not allowed with OR(|) operator, so imported the annotations from __future__
     # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
-    user: Optional["User"] = Relationship(back_populates="audits") #type:ignore
-    task: Optional["Task"] = Relationship(back_populates="audits") #type:ignore
+    user: Optional["User"] = Relationship(
+        back_populates="audits", sa_relationship_kwargs={"lazy": "selectin"}
+    )
+    task: Optional["Task"] = Relationship(
+        back_populates="audits", sa_relationship_kwargs={"lazy": "selectin"}
+    )

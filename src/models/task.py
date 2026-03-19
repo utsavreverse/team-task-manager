@@ -1,5 +1,6 @@
 from typing import TYPE_CHECKING, Optional
 
+from sqlalchemy import Column, DateTime
 from sqlmodel import Field, SQLModel, Relationship
 from uuid import UUID
 
@@ -14,6 +15,8 @@ from datetime import datetime
 if TYPE_CHECKING:
     from models.user import User
     from models.audit import Audit
+    from models.task_assignment import TaskAssignment
+
 
 class Status(StrEnum):
     """
@@ -71,14 +74,13 @@ class Task(SQLModel, table=True):
         """,
         default=Status.pending,
     )
-    assigned_to_id: UUID | None = Field(
-        title="ID of the User to whom the Task is Assigned",
+    created_by_id: UUID = Field(
+        title="ID of the User who Created the Task",
         description="""
         This field is a foreign key that references the `id` field in the `User` model.
-        It indicates which user the task is assigned to.
-        It is an optional field and can be null.
+        It indicates which user created the task.
+        It is a required field and cannot be null.
         """,
-        default=None,
         foreign_key="user.id",
     )
     due_date: datetime = Field(
@@ -88,12 +90,22 @@ class Task(SQLModel, table=True):
         It will take the date and time value.
         It is a required field and cannot be null.
         """,
+        sa_column=Column(DateTime(timezone=True)),
     )
 
     # String literal is not allowed with OR(|) operator, so imported the annotations from __future__
     # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
-    audits: list["Audit"] = Relationship(back_populates="task") # type: ignore
+    audits: list["Audit"] = Relationship(
+        back_populates="task", sa_relationship_kwargs={"lazy": "selectin"}
+    )  # type: ignore
 
-    user: Optional["User"] = Relationship(back_populates="tasks") # type: ignore
+    # Map models for avoid the errors
+    creator: Optional["User"] = Relationship(
+        back_populates="created_tasks",
+        sa_relationship_kwargs={"foreign_keys": "[Task.created_by_id]", "lazy": "selectin"},
+    )
+    assignments: list["TaskAssignment"] = Relationship(
+        back_populates="task", sa_relationship_kwargs={"lazy": "selectin", "cascade": "all, delete-orphan"}
+    )

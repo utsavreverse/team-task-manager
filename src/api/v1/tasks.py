@@ -1,0 +1,278 @@
+from fastapi import APIRouter, Depends, HTTPException, status, Response
+from src.models.task_assignment import TaskAssignment
+from sqlmodel.ext.asyncio.session import AsyncSession
+from sqlmodel import select
+from uuid import UUID
+
+from src.db.session import get_db
+from src.api.dependencies import get_current_user, require_manager
+from src.models.user import User, Role
+from src.models.task import Task, Status
+from src.schemas.task import TaskCreate, TaskRead, TaskUpdate, TaskAssign
+
+router = APIRouter(prefix="/tasks", tags=["tasks"])
+
+
+@router.post("/", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
+async def create_task(
+    task_in: TaskCreate,
+    current_user: User = Depends(
+        require_manager
+    ),  # Only Managers/Admins can create tasks
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    This endpoint allows Managers and Admins to create new tasks.
+    The `assigned_by_id` field is automatically set to the current user's ID, ensuring that
+    the creator of the task is properly recorded, and `assigned_to_id` is by default set to None.
+    """
+
+    # Dictionary dump to the Task model and set the assigned by id to current user id
+    new_task = Task(**task_in.model_dump(), created_by_id=current_user.id)
+
+    db.add(new_task)
+    await db.commit()
+    await db.refresh(new_task)
+    return new_task
+
+
+@router.get("/", response_model=list[TaskRead])
+async def list_tasks(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    This endpoint returns a list of tasks based on the role of the current user:
+    - If the user is a Member, it returns only the tasks that are assigned to them.
+    - If the user is a Manager or Admin, it returns all tasks in the system.
+    """
+
+    # If the current user is member return only tasks assigned to them
+    # If it is admin or manager return list of all tasks
+    if current_user.role == Role.member:
+        # Fetch only tasks where the member has a TaskAssignment associated with it
+        stmt = select(Task).where(
+            Task.assignments.any(TaskAssignment.user_id == current_user.id)
+        )
+    else:
+        stmt = select(Task)
+
+    result = await db.exec(stmt)
+    return result.unique().all()
+
+
+@router.get("/assigned", response_model=list[TaskRead])
+async def list_assigned_tasks(
+    current_user: User = Depends(require_manager),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    This endpoint allows Managers and Admins to see the tasks they have assigned
+    to other users.
+    """
+
+    # Managers/Admins see tasks they assigned to other people
+    stmt = select(Task).where(
+        Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id)
+    )
+
+    result = await db.exec(stmt)
+    return result.unique().all()
+
+
+@router.patch("/{task_id}", response_model=TaskRead)
+async def update_task(
+    task_id: UUID,
+    task_update: TaskUpdate,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    This endpoint is responsible for updating a status of a task. The permissions for
+    updating a task are as follows:
+    - Members can only update the status of tasks that are assigned to them, and they
+    cannot set the status to "approved", "rejected", or "cancelled".
+    - Managers and Admins can update any task and set any status.
+    """
+
+    stmt = select(Task).where(Task.id == task_id)
+    result = await db.exec(stmt)
+    task = result.first()
+
+    if not task:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
+        )
+
+    if current_user.role == Role.member:
+        # Verify the user exists inside the task's assignment records
+        is_assigned = any(
+            assignment.user_id == current_user.id for assignment in task.assignments
+        )
+
+        if not is_assigned:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Not enough permissions to update this task",
+            )
+
+        # Members cannot set these restricted statuses
+        restricted_statuses = [Status.approved, Status.rejected, Status.cancelled]
+        if task_update.status in restricted_statuses:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Members cannot set task status to {task_update.status}",
+            )
+
+        # Add logic to prevent members from updating task info
+        if (
+            task_update.title is not None
+            or task_update.description is not None
+            or task_update.due_date is not None
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You can only update the status of the task.",
+            )
+
+    update_data = task_update.model_dump(exclude_unset=True)
+    for key, value in update_data.items():
+        setattr(task, key, value)
+
+    db.add(task)
+    await db.commit()
+    await db.refresh(task)
+    return task
+
+
+@router.patch("/{task_id}/assign", response_model=TaskRead)
+async def assign_task(
+    task_id: UUID,
+    assignment: TaskAssign,
+    current_user: User = Depends(require_manager),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    This endpoint allows Managers and Admins to assign a task to a user.
+    """
+
+    # Fetch Task
+    stmt = select(Task).where(Task.id == task_id)
+    result = await db.exec(stmt)
+    task = result.first()
+
+    if not task:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
+        )
+
+    # Fetch Users to ensure all requested users are valid
+
+    # As a safer side checking if they all exist
+    user_stmt = select(User).where(User.id.in_(assignment.assignee_ids))
+    user_result = await db.exec(user_stmt)
+    found_users = user_result.all()
+
+    # De duplication using set
+    requested_ids = set(assignment.assignee_ids)
+
+    if len(found_users) != len(requested_ids):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="One or more target users not found",
+        )
+
+    # Preserve current assignments, only add new ones
+    current_assignee_ids = {a.user_id for a in task.assignments}
+
+    for uid in requested_ids:
+        if uid not in current_assignee_ids:
+            new_assignment = TaskAssignment(
+                task_id=task.id, user_id=uid, assigned_by_id=current_user.id
+            )
+            task.assignments.append(new_assignment)
+
+    db.add(task)
+    await db.commit()
+    await db.refresh(task)
+    return task
+
+
+@router.patch("/{task_id}/unassign", response_model=TaskRead)
+async def unassign_task(
+    task_id: UUID,
+    unassignment: TaskAssign,  # We can reuse the same schema!
+    current_user: User = Depends(require_manager),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    This endpoint allows Managers and Admins to unassign users from a task.
+    """
+
+    stmt = select(Task).where(Task.id == task_id)
+    result = await db.exec(stmt)
+    task = result.first()
+
+    if not task:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
+        )
+
+    # De-duplicate IDs
+    ids_to_remove = set(unassignment.assignee_ids)
+
+    # Fetch the IDs of all users CURRENTLY assigned to the task
+    current_assignee_ids = {assignment.user_id for assignment in task.assignments}
+
+    # Check if the provided IDs are actually a subset of the currently assigned IDs
+    if not ids_to_remove.issubset(current_assignee_ids):
+
+        # Figure out exactly which IDs aren't assigned to put in the error!
+        missing_ids = ids_to_remove - current_assignee_ids
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Cannot unassign. The following users are not currently assigned to this task: {missing_ids}",
+        )
+
+    # Filter the assignments array to keep only the ones NOT in ids_to_remove
+    assignments_to_keep = []
+    for assignment in task.assignments:
+        if assignment.user_id in ids_to_remove:
+            # We must explicitly delete the row from the database
+            await db.delete(assignment)
+        else:
+            assignments_to_keep.append(assignment)
+
+    # Update the object's relationships
+    task.assignments = assignments_to_keep
+
+    db.add(task)
+    await db.commit()
+    await db.refresh(task)
+
+    return task
+
+
+@router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_task(
+    task_id: UUID,
+    current_user: User = Depends(require_manager),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    This endpoint allows Managers and Admins to delete a task.
+    """
+
+    stmt = select(Task).where(Task.id == task_id)
+    result = await db.exec(stmt)
+    task = result.first()
+
+    # If no such task exists return 404
+    if not task:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
+        )
+
+    await db.delete(task)
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
