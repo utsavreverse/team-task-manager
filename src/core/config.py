@@ -47,6 +47,7 @@ class Settings(BaseSettings):
 
     # Email Templates
     TASK_TEMPLATE_PATH: Path = Path("src/worker/task-template.html")
+    TASK_DIGEST_TEMPLATE_PATH: Path = Path("src/worker/digest-template.html")
 
     # Logging
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
