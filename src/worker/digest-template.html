@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="utf-8">
+    <title>Daily Task Digest</title>
+</head>
+
+<body
+    style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f3f4f6; margin: 0; padding: 40px 20px; color: #333333;">
+
+    <div
+        style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border-radius: 8px; border: 1px solid #e5e7eb; overflow: hidden;">
+
+        <div style="padding: 30px 40px; border-bottom: 1px solid #e5e7eb; background-color: #111827;">
+            <h2 style="margin: 0; font-size: 20px; font-weight: 600; color: #ffffff;">Daily Task Digest</h2>
+            <p style="margin: 4px 0 0 0; font-size: 14px; color: #9ca3af;">{{date}}</p>
+        </div>
+
+        <div style="padding: 40px;">
+            <p style="margin-top: 0; font-size: 16px; line-height: 24px;">Good Morning!</p>
+            <p style="font-size: 16px; line-height: 24px; margin-bottom: 30px;">
+                You have <strong>{{tasks|length}}</strong> tasks due today. Here is what is on your plate:
+            </p>
+
+            {% for task in tasks %}
+            <div
+                style="background-color: #f9fafb; border-radius: 6px; border: 1px solid #f3f4f6; padding: 20px; margin-bottom: 16px;">
+                <div
+                    style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px;">
+                    <span style="font-size: 16px; font-weight: 600; color: #111827;">{{task.title}}</span>
+                    <span style="font-size: 12px; color: #b91c1c; font-weight: 600; text-transform: uppercase;">Due:
+                        {{task.due_time}}</span>
+                </div>
+                <p style="margin: 0; font-size: 14px; line-height: 20px; color: #4b5563;">{{task.description or "No
+                    description provided."}}</p>
+            </div>
+            {% endfor %}
+
+            <div style="text-align: center; margin-top: 30px;">
+                <a href="http://localhost:5000/tasks"
+                    style="display: inline-block; background-color: #111827; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 6px; font-weight: 500; font-size: 15px;">View
+                    All Tasks</a>
+            </div>
+        </div>
+
+        <div style="background-color: #f9fafb; padding: 20px 40px; text-align: center; border-top: 1px solid #e5e7eb;">
+            <p style="margin: 0; font-size: 12px; color: #9ca3af;">This is an automated digest. Stay productive!</p>
+        </div>
+
+    </div>
+</body>
+
+</html>
