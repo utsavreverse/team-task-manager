@@ -1,23 +1,23 @@
 import asyncio
 from uuid import UUID
-from datetime import datetime, timezone
+from datetime import datetime
 import structlog
-import smtplib
-from email.message import EmailMessage
-import ssl
 from zoneinfo import ZoneInfo
 from jinja2 import Template
+from sqlmodel import select, func
 from sqlmodel.ext.asyncio.session import AsyncSession
 from pydantic import EmailStr
 
+from src.models.task import Task, Status
+from src.models.user import User
+from src.models.task_assignment import TaskAssignment
+from src.models.audit import Audit
 from src.worker.celery_app import celery_app
 from src.db.session import engine
-from src.models.audit import Audit
-from src.models.task import Status
 from src.core.config import get_settings
+from src.utils import send_email
 
 settings = get_settings()
-
 logger = structlog.get_logger()
 
 
@@ -31,7 +31,7 @@ async def _create_audit_sync(
             task_id=UUID(task_id),
             previous_status=Status(previous_status) if previous_status else None,
             new_status=Status(new_status),
-            timestamp=datetime.now(timezone.utc),
+            # Allowed default_factory to handle ID and timestamp safely
         )
         session.add(audit)
         await session.commit()
@@ -45,7 +45,6 @@ def create_audit_log_entry(
     Background job to create an audit log.
     It catches exceptions and retries up to 3 times.
     """
-
     try:
         logger.info("Executing audit log background task", task_id=task_id)
         asyncio.run(_create_audit_sync(task_id, user_id, previous_status, new_status))
@@ -75,39 +74,88 @@ def send_task_assignment_email(
         with open(template_path, "r", encoding="utf-8") as file:
             html_string = file.read()
 
-        # Convert the time to IST
-        ist_due_date = due_date.astimezone(ZoneInfo("Asia/Kolkata"))
+        # Parse the ISO string back into a datetime object before timezone conversion
+        parsed_date = datetime.fromisoformat(due_date)
+        ist_due_date = parsed_date.astimezone(ZoneInfo("Asia/Kolkata"))
         formatted_date = ist_due_date.strftime("%d %B, %Y at %I:%M %p")
 
         template = Template(html_string)
         html_content = template.render(
-            assignee_email=assigner_email,
+            assigner_email=assigner_email,
             task_name=task_name,
             due_date=formatted_date,
             description=description or "No description provided.",
         )
 
         # Create Email Message
-        msg = EmailMessage()
-        msg["Subject"] = "A New Task Assigned!"
-        msg["From"] = str(settings.SMTP_EMAIL)
-        msg["To"] = assignee_email
-
-        # Set the plain-text fallback, then attach the rich HTML
-        msg.set_content(f"Task {task_name} has been assigned to you. Due: {due_date}")
-        msg.add_alternative(html_content, subtype="html")
-
-        # Connect to Server and Send
-        logger.info(f"Connecting to {settings.SMTP_SERVER}:{settings.SMTP_PORT}...")
-        context = ssl.create_default_context()
-
-        with smtplib.SMTP(settings.SMTP_SERVER, settings.SMTP_PORT) as server:
-            server.starttls(context=context)
-            server.login(settings.SMTP_EMAIL, settings.SMTP_PASSWORD)
-            server.send_message(msg)
-
-        logger.info("The email has been sent successfully.")
+        send_email(
+            subject="A New Task Assigned!",
+            recipient=assignee_email,
+            html_content=html_content,
+            text_content=f"Task {task_name} has been assigned to you. Due: {formatted_date}",
+        )
 
     except Exception as exc:
         logger.error("Failed to send email, retrying...", error=str(exc))
         raise self.retry(exc=exc, countdown=3)
+
+
+async def _get_digest_data():
+    async with AsyncSession(engine) as session:
+        # Get today's date in IST
+        today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).date()
+
+        # Join Task -> Assignment -> User to find tasks due today for each assignee
+        query = (
+            select(Task, User.email)
+            .join(TaskAssignment, Task.id == TaskAssignment.task_id)
+            .join(User, TaskAssignment.user_id == User.id)
+            .where(func.date(func.timezone("Asia/Kolkata", Task.due_date)) == today_ist)
+        )
+        result = await session.execute(query)
+        return result.all()
+
+
+@celery_app.task(name="tasks.send_daily_digest")
+def send_daily_digest():
+    """Scheduled task to send daily summaries to users."""
+    try:
+        logger.info("Generating daily task digests")
+        data = asyncio.run(_get_digest_data())
+
+        if not data:
+            logger.info("No tasks due today.")
+            return
+
+        # Group data by user email
+        user_tasks = {}
+        for task, email in data:
+            if email not in user_tasks:
+                user_tasks[email] = []
+
+            ist_due = task.due_date.astimezone(ZoneInfo("Asia/Kolkata"))
+            user_tasks[email].append(
+                {
+                    "title": task.title,
+                    "description": task.description,
+                    "due_time": ist_due.strftime("%I:%M %p"),
+                }
+            )
+
+        # Render and send
+        with open(settings.TASK_DIGEST_TEMPLATE_PATH, "r") as f:
+            template = Template(f.read())
+
+        today_str = datetime.now(ZoneInfo("Asia/Kolkata")).strftime("%d %B, %Y")
+        for email, tasks in user_tasks.items():
+            html = template.render(date=today_str, tasks=tasks)
+            send_email(
+                f"Your Task Digest for {today_str}",
+                email,
+                html,
+                "Please enable HTML in your email client to view this email.",
+            )
+            logger.info(f"Digest sent to {email}")
+
+    except Exception as exc:
+        logger.error("Daily digest failed", error=str(exc))
