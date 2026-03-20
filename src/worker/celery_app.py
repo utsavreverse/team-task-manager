@@ -1,10 +1,13 @@
 from celery import Celery
+from celery.schedules import crontab
+
 from src.core.config import get_settings
 
 from celery.signals import setup_logging as celery_setup_logging
 from src.core.logging import setup_logging
 
 settings = get_settings()
+
 
 @celery_setup_logging.connect
 def configure_celery_logging(**kwargs):
@@ -15,6 +18,7 @@ def configure_celery_logging(**kwargs):
     """
     setup_logging()
 
+
 # Configuring Celery
 celery_app = Celery(
     "team_tasks",
@@ -24,7 +28,7 @@ celery_app = Celery(
     include=["src.worker.tasks"],
 )
 
-# Optional but recommended configuration for robust serialization
+# For robust serialization
 celery_app.conf.update(
     task_serializer="json",
     accept_content=["json"],
@@ -32,3 +36,10 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
 )
+
+celery_app.conf.beat_schedule = {
+    "morning-task-digest": {
+        "task": "tasks.send_daily_digest",
+        "schedule": crontab(hour=5, minute=0),  # Runs at 5:00 AM UTC (10:30 AM IST)
+    },
+}
