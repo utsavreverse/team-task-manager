@@ -9,6 +9,7 @@ from src.api.dependencies import get_current_user, require_manager
 from src.models.user import User, Role
 from src.models.task import Task, Status
 from src.schemas.task import TaskCreate, TaskRead, TaskUpdate, TaskAssign
+from src.worker.tasks import create_audit_log_entry, send_task_assignment_email
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -135,12 +136,24 @@ async def update_task(
                 detail="You can only update the status of the task.",
             )
 
+    old_status = task.status
+
     update_data = task_update.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(task, key, value)
 
     db.add(task)
     await db.commit()
+
+    if "status" in update_data and old_status != task.status:
+        # Firing background job
+        create_audit_log_entry.delay(
+            user_id=str(current_user.id),
+            task_id=str(task.id),
+            previous_status=old_status,
+            new_status=task.status,
+        )
+
     await db.refresh(task)
     return task
 
@@ -191,6 +204,16 @@ async def assign_task(
                 task_id=task.id, user_id=uid, assigned_by_id=current_user.id
             )
             task.assignments.append(new_assignment)
+
+            user_email = next((u.email for u in found_users if u.id == uid), str(uid))
+            # Fire an email background job for EACH new assignee!
+            send_task_assignment_email.delay(
+                assignee_email=user_email,
+                assigner_email=current_user.email,
+                task_name=task.title,
+                due_date=task.due_date.isoformat(),
+                description=task.description,
+            )
 
     db.add(task)
     await db.commit()
