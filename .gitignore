@@ -1,6 +1,8 @@
 # Python-generated files
 __pycache__/
 *.py[oc]
+.env
+.env.example
 build/
 dist/
 wheels/
