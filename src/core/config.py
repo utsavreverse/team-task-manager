@@ -2,6 +2,7 @@ from functools import lru_cache
 from typing import List
 
 from pathlib import Path
+from pydantic import EmailStr
 from typing import Literal
 
 from pydantic import AnyUrl
@@ -37,6 +38,15 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
+
+    # SMTP
+    SMTP_EMAIL: EmailStr
+    SMTP_PASSWORD: str
+    SMTP_SERVER: str
+    SMTP_PORT: int = 587
+
+    # Email Templates
+    TASK_TEMPLATE_PATH: Path = Path("src/worker/task-template.html")
 
     # Logging
     LOG_LEVEL: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
