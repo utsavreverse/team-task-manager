@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, AwareDatetime
+from pydantic import BaseModel, Field, AwareDatetime, ConfigDict
 from uuid import UUID
 from typing import Optional, List
 
@@ -64,7 +64,5 @@ class TaskRead(TaskBase):
     created_by_id: UUID
     assignments: List[AssignmentRead] = Field(default_factory=list)
 
-    class Config:
-        from_attributes = (
-            True  # This tells Pydantic to read data if it's an ORM, not just a dict
-        )
+    # Updated to Pydantic V2 Syntax!
+    model_config = ConfigDict(from_attributes=True)
