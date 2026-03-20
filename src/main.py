@@ -15,6 +15,7 @@ from src.api.v1.auth import router as auth_router
 from src.api.v1.users import router as users_router
 from src.api.v1.tasks import router as tasks_router
 from src.api.v1.jobs import router as jobs_router
+from src.api.v1.system import router as system_router
 
 logger = structlog.get_logger()
 
@@ -48,6 +49,7 @@ def create_app() -> FastAPI:
     app.include_router(users_router)
     app.include_router(tasks_router)
     app.include_router(jobs_router)
+    app.include_router(system_router)
 
     @app.middleware("http")
     async def log_requests(request: Request, call_next):
