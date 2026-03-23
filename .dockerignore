@@ -1,0 +1,30 @@
+# Security: NEVER copy environment variables into the image
+.env
+*.env
+
+# Python & uv virtual environments
+.venv/
+venv/
+env/
+.uv/
+
+# Python compiled bytecode (prevents weird caching bugs)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Git history (can be massive)
+.git/
+.gitignore
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.swp
+
+# Local logs and databases (since you map logs in docker-compose anyway)
+logs/
+*.log
+*.sqlite3
+*.db

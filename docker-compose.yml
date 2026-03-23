@@ -1,0 +1,72 @@
+# Define a custom extension block to hold shared configuration
+x-app-base: &app-base
+  build:
+    context: .
+  restart: always
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  env_file:
+    - .env
+  volumes:
+    - ./logs:/app/logs
+    - ./src:/app/src
+  logging:
+    driver: "json-file"
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  api:
+    <<: *app-base # This injects everything from x-app-base above
+    container_name: task-manager-api
+    command: sh -c "alembic upgrade head && uvicorn src.main:app --host 0.0.0.0 --port 5000 --reload --reload-dir src"
+    ports:
+      - "5000:5000"
+
+  worker:
+    <<: *app-base
+    container_name: task-manager-celery-worker
+    command: celery -A src.worker.celery_app worker --loglevel=info
+
+  beat:
+    <<: *app-base
+    container_name: task-manager-celery-beat
+    command: celery -A src.worker.celery_app beat --loglevel=info
+
+  db:
+    image: postgres:15-alpine
+    container_name: task-manager-dev-db
+    restart: always
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: taskdb
+    ports:
+      - "5431:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d taskdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:bookworm
+    container_name: task-manager-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres_data:
+
