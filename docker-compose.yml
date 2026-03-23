@@ -3,6 +3,8 @@ x-app-base: &app-base
   build:
     context: .
   restart: always
+  dns:
+    - 8.8.8.8
   depends_on:
     db:
       condition: service_healthy
@@ -39,7 +41,7 @@ services:
 
   db:
     image: postgres:15-alpine
-    container_name: task-manager-dev-db
+    container_name: task-manager-db
     restart: always
     environment:
       POSTGRES_USER: postgres
@@ -69,4 +71,3 @@ services:
 
 volumes:
   postgres_data:
-
