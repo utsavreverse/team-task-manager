@@ -112,7 +112,7 @@ async def _get_digest_data():
             .join(User, TaskAssignment.user_id == User.id)
             .where(func.date(func.timezone("Asia/Kolkata", Task.due_date)) == today_ist)
         )
-        result = await session.execute(query)
+        result = await session.exec(query)
         return result.all()
 
 

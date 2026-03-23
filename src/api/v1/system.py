@@ -35,7 +35,7 @@ async def health_check(session: AsyncSession = Depends(get_session)):
 
     # Database Check
     try:
-        await session.execute(select(1))
+        await session.exec(select(1))
         health["details"]["database"] = "up"
     except Exception as e:
         logger.error("Database health check failed", error=str(e))
@@ -68,7 +68,7 @@ async def get_metrics(
     """
     
     # User Count
-    user_count = (await session.execute(select(func.count(User.id)))).scalar()
+    user_count = (await session.exec(select(func.count(User.id)))).scalar()
 
     # Task Counts (Optimized into a single query to prevent sequential blocking)
     task_stmt = select(
@@ -80,7 +80,7 @@ async def get_metrics(
             func.sum(case((Task.status == Status.completed, 1), else_=0)), 0
         ).label("completed"),
     )
-    task_result = await session.execute(task_stmt)
+    task_result = await session.exec(task_stmt)
     task_metrics = task_result.one()
 
     # Uptime
