@@ -1,4 +1,5 @@
-from pydantic import BaseModel, Field, AwareDatetime, ConfigDict
+from pydantic import BaseModel, Field, AwareDatetime, ConfigDict, field_validator
+from datetime import datetime, timezone
 from uuid import UUID
 from typing import Optional, List
 
@@ -63,6 +64,14 @@ class TaskRead(TaskBase):
     status: Status
     created_by_id: UUID
     assignments: List[AssignmentRead] = Field(default_factory=list)
+
+    @field_validator("due_date", mode="before")
+    @classmethod
+    def ensure_aware(cls, v):
+        """Ensure naive datetimes from SQLite are treated as UTC."""
+        if isinstance(v, datetime) and v.tzinfo is None:
+            return v.replace(tzinfo=timezone.utc)
+        return v
 
     # Updated to Pydantic V2 Syntax!
     model_config = ConfigDict(from_attributes=True)
