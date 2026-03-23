@@ -1,8 +1,6 @@
 # Python-generated files
 __pycache__/
 *.py[oc]
-.env
-.env.example
 build/
 dist/
 wheels/
@@ -10,3 +8,24 @@ wheels/
 
 # Virtual environments
 .venv
+
+# Testing and Coverage
+.coverage
+htmlcov/
+.pytest_cache/
+.tox/
+.nox/
+.cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Local history and backups
+*.bak
+*.swp
+*.log
+logs/
