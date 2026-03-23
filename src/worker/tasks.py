@@ -48,6 +48,7 @@ def create_audit_log_entry(
     try:
         logger.info("Executing audit log background task", task_id=task_id)
         asyncio.run(_create_audit_sync(task_id, user_id, previous_status, new_status))
+        return "Audit log entry created successfully."
 
     except Exception as exc:
         logger.error("Failed to create a log, retrying ...", error=str(exc))
@@ -94,6 +95,7 @@ def send_task_assignment_email(
             html_content=html_content,
             text_content=f"Task {task_name} has been assigned to you. Due: {formatted_date}",
         )
+        return f"Email successfully sent to {assignee_email}."
 
     except Exception as exc:
         logger.error("Failed to send email, retrying...", error=str(exc))
@@ -125,7 +127,7 @@ def send_daily_digest():
 
         if not data:
             logger.info("No tasks due today.")
-            return
+            return "No tasks due today."
 
         # Group data by user email
         user_tasks = {}
@@ -156,6 +158,9 @@ def send_daily_digest():
                 "Please enable HTML in your email client to view this email.",
             )
             logger.info(f"Digest sent to {email}")
+        
+        return f"Daily digest successfully sent to {len(user_tasks)} users."
 
     except Exception as exc:
         logger.error("Daily digest failed", error=str(exc))
+        return "Failed to send daily digest."
