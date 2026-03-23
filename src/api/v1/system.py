@@ -68,7 +68,7 @@ async def get_metrics(
     """
     
     # User Count
-    user_count = (await session.exec(select(func.count(User.id)))).scalar()
+    user_count = (await session.exec(select(func.count(User.id)))).one()
 
     # Task Counts (Optimized into a single query to prevent sequential blocking)
     task_stmt = select(

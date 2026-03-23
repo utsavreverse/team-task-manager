@@ -17,6 +17,8 @@ client = TestClient(app, raise_server_exceptions=False)
 
 
 def test_request_id_in_headers():
+    """Test that the X-Request-ID header is included in responses for observability."""
+
     response = client.get("/ping")
     assert response.status_code == 200
     assert "X-Request-ID" in response.headers
@@ -24,6 +26,8 @@ def test_request_id_in_headers():
 
 
 def test_global_exception_handler_hides_internals():
+    """Test that the global exception handler catches errors and does not expose internals."""
+    
     response = client.get("/error")
     assert response.status_code == 500
     assert response.json() == {"detail": "Internal Server Error"}

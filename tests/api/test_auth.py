@@ -16,6 +16,7 @@ async def test_register_user(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_register_duplicate_email(client: AsyncClient):
+    """Test registration with an email that already exists."""
     await client.post(
         "/auth/register",
         json={"email": "duplicate@example.com", "password": "StrongPassword123!"}
@@ -28,6 +29,8 @@ async def test_register_duplicate_email(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_login_success(client: AsyncClient):
+    """Test successful login and token issuance."""
+
     email = "login@example.com"
     password = "StrongPassword123!"
     await client.post("/auth/register", json={"email": email, "password": password})
@@ -38,6 +41,8 @@ async def test_login_success(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_login_invalid_credentials(client: AsyncClient):
+    """Test login with incorrect password."""
+
     email = "wrongpass@example.com"
     await client.post("/auth/register", json={"email": email, "password": "StrongPassword123!"})
     
@@ -46,6 +51,8 @@ async def test_login_invalid_credentials(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_login_twice_revokes_old_token(client: AsyncClient):
+    """Test that logging in twice revokes the first refresh token."""
+
     email = "logintwice@example.com"
     password = "StrongPassword123!"
     await client.post("/auth/register", json={"email": email, "password": password})
@@ -65,6 +72,8 @@ async def test_login_twice_revokes_old_token(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_refresh_token_success(client: AsyncClient):
+    """Test successful token refresh."""
+
     email = "refresh@example.com"
     password = "StrongPassword123!"
     await client.post("/auth/register", json={"email": email, "password": password})
@@ -82,6 +91,7 @@ async def test_refresh_token_success(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_refresh_token_invalid(client: AsyncClient):
+    """Test token refresh with an invalid token."""
     refresh_res = await client.post(
         "/auth/refresh", 
         data={"grant_type": "refresh_token", "refresh_token": "invalid.jwt.token"}
@@ -90,6 +100,8 @@ async def test_refresh_token_invalid(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_logout_success(client: AsyncClient):
+    """Test successful logout and token revocation."""
+
     email = "logout@example.com"
     password = "StrongPassword123!"
     await client.post("/auth/register", json={"email": email, "password": password})
@@ -109,5 +121,6 @@ async def test_logout_success(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_logout_invalid(client: AsyncClient):
+    """Test logout with an invalid token."""
     logout_res = await client.post("/auth/logout", data={"token": "invalid.jwt.token"})
     assert logout_res.status_code == 401
