@@ -6,6 +6,14 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
+
+def pytest_configure(config):
+    # Ignore known structlog warning emitted when ConsoleRenderer + format_exc_info are both active.
+    config.addinivalue_line(
+        "filterwarnings",
+        "ignore:Remove `format_exc_info` from your processor chain if you want pretty exceptions.",
+    )
+
 # Set logging path to a local directory for tests to avoid PermissionError in /app/logs
 os.environ["LOGGING_PATH"] = "logs"
 
