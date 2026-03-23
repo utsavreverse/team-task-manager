@@ -6,7 +6,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 import redis.asyncio as redis
 import structlog
 
-from src.db.session import get_session
+from src.db.session import get_db
 from src.api.dependencies import require_admin
 from src.models.user import User
 from src.models.task import Task, Status
@@ -26,7 +26,7 @@ redis_client = redis.from_url(
 
 
 @router.get("/health")
-async def health_check(session: AsyncSession = Depends(get_session)):
+async def health_check(session: AsyncSession = Depends(get_db)):
     """
     Check the health of the API, Database, and Redis.
     """
@@ -61,7 +61,7 @@ async def health_check(session: AsyncSession = Depends(get_session)):
 
 @router.get("/metrics")
 async def get_metrics(
-    session: AsyncSession = Depends(get_session), admin: User = Depends(require_admin)
+    session: AsyncSession = Depends(get_db), admin: User = Depends(require_admin)
 ):
     """
     Get system metrics. Only accessible by admins.
