@@ -66,8 +66,8 @@ async def login(
 ):
     """
     This endpoint is used to login a user. It takes the email and password from the frontend, verifies the
-    credentials, revokes any existing tokens for the user, generates new access and refresh tokens,
-    stores the refresh token's JTI in the database, and returns the tokens to the frontend.
+    credentials, generates new access and refresh tokens, stores the refresh token's JTI in the database,
+    and returns the tokens to the frontend.
     """
 
     # Drag the user from the database using the email provided in the login request
