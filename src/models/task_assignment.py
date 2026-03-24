@@ -1,7 +1,7 @@
-from typing import TYPE_CHECKING
-
 from sqlmodel import SQLModel, Field, Relationship
+from typing import TYPE_CHECKING
 from uuid import UUID
+
 
 # Specifying the type checking for the User and Audit models to avoid circular imports
 # when defining relationships in the Audit model.
@@ -39,7 +39,10 @@ class TaskAssignment(SQLModel, table=True):
     )
     user: "User" = Relationship(
         back_populates="assignments",
-        sa_relationship_kwargs={"foreign_keys": "[TaskAssignment.user_id]", "lazy": "selectin"},
+        sa_relationship_kwargs={
+            "foreign_keys": "[TaskAssignment.user_id]",
+            "lazy": "selectin",
+        },
     )
     assigned_by: "User" = Relationship(
         sa_relationship_kwargs={

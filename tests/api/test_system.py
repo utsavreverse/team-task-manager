@@ -1,5 +1,6 @@
-import pytest
 from httpx import AsyncClient
+import pytest
+
 
 @pytest.mark.asyncio
 async def test_health_check(client: AsyncClient):
@@ -11,6 +12,7 @@ async def test_health_check(client: AsyncClient):
     assert "database" in data["details"]
     assert "redis" in data["details"]
 
+
 @pytest.mark.asyncio
 async def test_metrics_admin(client: AsyncClient, admin_headers: dict):
     """Test system metrics endpoint as an admin."""
@@ -20,6 +22,7 @@ async def test_metrics_admin(client: AsyncClient, admin_headers: dict):
     assert "total_users" in data
     assert "total_tasks" in data
     assert "uptime_seconds" in data
+
 
 @pytest.mark.asyncio
 async def test_metrics_member_denied(client: AsyncClient, member_headers: dict):

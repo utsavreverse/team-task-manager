@@ -1,10 +1,10 @@
 from celery import Celery
 from celery.schedules import crontab
+from celery.signals import setup_logging as celery_setup_logging
 
 from src.core.config import get_settings
-
-from celery.signals import setup_logging as celery_setup_logging
 from src.core.logging import setup_logging
+
 
 settings = get_settings()
 

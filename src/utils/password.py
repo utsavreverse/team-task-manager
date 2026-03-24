@@ -1,7 +1,7 @@
-import re
-import zxcvbn
-from typing import Annotated
 from pydantic import AfterValidator
+import re
+from typing import Annotated
+import zxcvbn
 
 
 def validate_password_strength(password: str) -> str:

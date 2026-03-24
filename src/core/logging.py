@@ -1,12 +1,12 @@
 import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+import structlog
 import sys
 import os
 
-import structlog
-
 from src.core.config import get_settings
+
 
 settings = get_settings()
 

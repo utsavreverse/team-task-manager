@@ -1,16 +1,16 @@
-from typing import TYPE_CHECKING, Optional
-
+from datetime import datetime, timezone
 from sqlalchemy import Column, DateTime
 from sqlmodel import SQLModel, Field, Relationship
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
 # Although uuid7 is built in available in Python 3.14, but it is not backwards compatible with Python 3.13
 # so used the uuid6 package which provides uuid7 functionality.
 from uuid6 import uuid7
-from datetime import datetime, timezone
 
 # Importing the Status enum from task model to use it in the Audit model for previous_status and new_status fields.
 from src.models.task import Status
+
 
 # Specifying the type checking for the User and Task models to avoid circular imports
 # when defining relationships in the Audit model.
@@ -78,9 +78,6 @@ class Audit(SQLModel, table=True):
         default_factory=lambda: datetime.now(timezone.utc),
         sa_column=Column(DateTime(timezone=True)),
     )
-
-    # String literal is not allowed with OR(|) operator, so imported the annotations from __future__
-    # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
     user: Optional["User"] = Relationship(

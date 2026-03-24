@@ -1,15 +1,12 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status, Response, Form
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi_limiter.depends import RateLimiter
 import jwt
-from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
-from datetime import datetime, timezone
+from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
 
-from src.db.session import get_db
-from src.schemas.user import UserCreate, UserRead
-from src.schemas.token import Token
 from src.core.security import (
     get_password_hash,
     verify_password,
@@ -18,8 +15,11 @@ from src.core.security import (
     decode_token,
     TokenType,
 )
-from src.models.user import User
+from src.db.session import get_db
 from src.models.token import Token as DBToken
+from src.models.user import User
+from src.schemas.user import UserCreate, UserRead
+from src.schemas.token import Token
 
 
 router = APIRouter(prefix="/auth", tags=["auth"])

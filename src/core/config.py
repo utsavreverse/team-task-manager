@@ -1,12 +1,8 @@
 from functools import lru_cache
-from typing import List
-
 from pathlib import Path
-from pydantic import EmailStr
-from typing import Literal
-
-from pydantic import AnyUrl
+from pydantic import EmailStr, AnyUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import List, Literal
 
 
 class Settings(BaseSettings):
@@ -20,9 +16,8 @@ class Settings(BaseSettings):
     # Basic App Config
     PROJECT_NAME: str = "Team Task Manager API"
     VERSION: str = "1.0.0"
-    ENVIRONMENT: Literal["development", "staging", "production"] = (
-        "development"  # ADDITION
-    )
+    DESCRIPTION: str = "API for managing team tasks and notifications"
+    ENVIRONMENT: Literal["development", "staging", "production"] = "staging"
     DEBUG: bool = False
 
     # CORS Configuration
@@ -54,11 +49,10 @@ class Settings(BaseSettings):
     LOGGING_PATH: Path = Path("/app/logs")
     LOGGING_FILE_NAME: str = "api_permanent.log"
 
-    # Pydantic V2 Configuration
+    # Pydantic Configuration
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
-        # Important for prod: ignore system env vars we didn't explicitly define
         extra="ignore",
     )
 

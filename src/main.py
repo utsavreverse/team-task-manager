@@ -1,14 +1,13 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, Request
+from fastapi_limiter import FastAPILimiter
+import structlog
 import time
 import uuid
 
-import structlog
-from fastapi import FastAPI, Request
-
+from src.core.config import get_settings
 from src.core.exceptions import global_exception_handler
 from src.core.logging import setup_logging
-
-from contextlib import asynccontextmanager
-from fastapi_limiter import FastAPILimiter
 from src.core.rate_limit import init_rate_limiter
 
 from src.api.v1.auth import router as auth_router
@@ -18,6 +17,7 @@ from src.api.v1.jobs import router as jobs_router
 from src.api.v1.system import router as system_router
 
 logger = structlog.get_logger()
+settings = get_settings()
 
 # This will define the lifespan of the application, which is used to initialize
 #the rate limiter before the app starts handling requests.
@@ -35,9 +35,9 @@ def create_app() -> FastAPI:
     setup_logging()
 
     app = FastAPI(
-        title="Team Task Manager API",
-        version="1.0.0",
-        description="A production grade task management API made with the FastAPI framework.",
+        title=str(settings.PROJECT_NAME),
+        version=str(settings.VERSION),
+        description=str(settings.DESCRIPTION),
         lifespan=lifespan,
     )
 
@@ -61,14 +61,14 @@ def create_app() -> FastAPI:
         4. Log the final result of the request.
         5. Inject the Request ID into the response headers.
         """
-        # 1. Clear contextvars so data doesn't leak between async requests
+        # Clear contextvars so data doesn't leak between async requests
         structlog.contextvars.clear_contextvars()
 
-        # 2. Generate and bind the unique ID
+        # Generate and bind the unique ID
         request_id = str(uuid.uuid4())
         structlog.contextvars.bind_contextvars(request_id=request_id)
 
-        # 3. Time the execution
+        # Time the execution
         start_time = time.perf_counter()
 
         # Add the logger before the request
@@ -78,20 +78,20 @@ def create_app() -> FastAPI:
             path=request.url.path,
         )
 
-        # 4. Process the request through the rest of the application
+        # Process the request through the rest of the application
         response = await call_next(request)
 
-        # 5. Measure duration
+        # Measure duration
         process_time = time.perf_counter() - start_time
         duration_ms = round(process_time * 1000, 2)  # roundoff to 2 decimal places
 
-        # 6. Inject Header
+        # Inject Header
         response.headers["X-Request-ID"] = request_id
 
-        # 7. Fetch client IP (if available) for logging purposes
+        # Fetch client IP (if available) for logging purposes
         client_ip = request.client.host if request.client else None
 
-        # 8. Log the completed request
+        # Log the completed request
         logger.info(
             "request_completed",
             method=request.method,

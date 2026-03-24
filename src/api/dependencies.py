@@ -5,10 +5,10 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
 
+from src.core.security import TokenType, decode_token
 from src.db.session import get_db
 from src.models.user import User, Role
 
-from src.core.security import TokenType, decode_token
 
 auth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 

@@ -1,7 +1,7 @@
-from pydantic import BaseModel, Field, AwareDatetime, ConfigDict, field_validator
 from datetime import datetime, timezone
-from uuid import UUID
+from pydantic import BaseModel, Field, AwareDatetime, ConfigDict, field_validator
 from typing import Optional, List
+from uuid import UUID
 
 from src.models.task import Status
 
@@ -65,6 +65,7 @@ class TaskRead(TaskBase):
     created_by_id: UUID
     assignments: List[AssignmentRead] = Field(default_factory=list)
 
+    # This method is added for the testing purpose
     @field_validator("due_date", mode="before")
     @classmethod
     def ensure_aware(cls, v):
@@ -73,5 +74,4 @@ class TaskRead(TaskBase):
             return v.replace(tzinfo=timezone.utc)
         return v
 
-    # Updated to Pydantic V2 Syntax!
     model_config = ConfigDict(from_attributes=True)

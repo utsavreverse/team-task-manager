@@ -1,7 +1,10 @@
 [project]
 name = "team-task-manager"
-version = "0.1.0"
-description = "Add your description here"
+version = "1.0.0"
+authors = [
+    {name = "Utsav", email = "[aj7dakblv@mozmail.com]"}
+]
+description = "API for managing team tasks and notifications."
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [

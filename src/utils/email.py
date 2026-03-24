@@ -1,8 +1,10 @@
-import smtplib
-import ssl
 from email.message import EmailMessage
+import smtplib
 import structlog
+import ssl
+
 from src.core.config import get_settings
+
 
 settings = get_settings()
 logger = structlog.get_logger()

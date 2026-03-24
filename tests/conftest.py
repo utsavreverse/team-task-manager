@@ -1,10 +1,10 @@
 import asyncio
-from typing import AsyncGenerator
-from unittest.mock import AsyncMock, MagicMock
+from httpx import ASGITransport, AsyncClient
 import os
 import pytest
 import pytest_asyncio
-from httpx import ASGITransport, AsyncClient
+from typing import AsyncGenerator
+from unittest.mock import AsyncMock, MagicMock
 
 
 def pytest_configure(config):
@@ -13,6 +13,7 @@ def pytest_configure(config):
         "filterwarnings",
         "ignore:Remove `format_exc_info` from your processor chain if you want pretty exceptions.",
     )
+
 
 # Set logging path to a local directory for tests to avoid PermissionError in /app/logs
 os.environ["LOGGING_PATH"] = "logs"
@@ -44,11 +45,11 @@ def event_loop():
 async def db_engine(monkeypatch):
     """Set up the test database engine and create tables for EACH test."""
     engine = create_async_engine(TEST_DATABASE_URL)
-    
+
     # Patch the global engine in relevant modules to use the test database
     monkeypatch.setattr("src.db.session.engine", engine)
     monkeypatch.setattr("src.worker.tasks.engine", engine)
-    
+
     async with engine.begin() as conn:
         await conn.run_sync(SQLModel.metadata.create_all)
     yield engine
@@ -58,9 +59,7 @@ async def db_engine(monkeypatch):
 @pytest_asyncio.fixture(scope="function")
 async def db_session(db_engine) -> AsyncGenerator[AsyncSession, None]:
     """Provide a clean database session for each test."""
-    async_session = sessionmaker(
-        db_engine, class_=AsyncSession, expire_on_commit=False
-    )
+    async_session = sessionmaker(db_engine, class_=AsyncSession, expire_on_commit=False)
     async with async_session() as session:
         yield session
 
@@ -73,28 +72,29 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
         yield db_session
 
     app.dependency_overrides[get_db] = override_get_db
-    
+
     from fastapi_limiter import FastAPILimiter
+
     # Always ensure a mock redis is used during tests
     mock_redis = AsyncMock()
     mock_redis.get = AsyncMock(return_value=None)
     mock_redis.set = AsyncMock(return_value=None)
-    mock_redis.eval = AsyncMock(return_value=1) # Successful rate limit check
-    
+    mock_redis.eval = AsyncMock(return_value=1)  # Successful rate limit check
+
     FastAPILimiter.redis = mock_redis
     FastAPILimiter.identifier = AsyncMock(return_value="test-user")
     FastAPILimiter.http_callback = AsyncMock(return_value=None)
 
     # Mock the redis client in the system API to avoid connection errors in health checks
     import src.api.v1.system
+
     src.api.v1.system.redis_client = mock_redis
 
     async with AsyncClient(
-        transport=ASGITransport(app=app), 
-        base_url="http://testserver"
+        transport=ASGITransport(app=app), base_url="http://testserver"
     ) as ac:
         yield ac
-    
+
     app.dependency_overrides.clear()
 
 
@@ -102,10 +102,11 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
 async def admin_user(db_session: AsyncSession) -> User:
     """Create an admin user."""
     from src.core.security import get_password_hash
+
     user = User(
         email="admin@example.com",
         hashed_password=get_password_hash("AdminPass123!"),
-        role=Role.admin
+        role=Role.admin,
     )
     db_session.add(user)
     await db_session.commit()
@@ -117,10 +118,11 @@ async def admin_user(db_session: AsyncSession) -> User:
 async def member_user(db_session: AsyncSession) -> User:
     """Create a regular member user."""
     from src.core.security import get_password_hash
+
     user = User(
         email="member@example.com",
         hashed_password=get_password_hash("MemberPass123!"),
-        role=Role.member
+        role=Role.member,
     )
     db_session.add(user)
     await db_session.commit()

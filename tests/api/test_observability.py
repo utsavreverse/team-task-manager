@@ -1,4 +1,5 @@
 from fastapi.testclient import TestClient
+
 from src.main import app
 
 
@@ -27,7 +28,7 @@ def test_request_id_in_headers():
 
 def test_global_exception_handler_hides_internals():
     """Test that the global exception handler catches errors and does not expose internals."""
-    
+
     response = client.get("/error")
     assert response.status_code == 500
     assert response.json() == {"detail": "Internal Server Error"}

@@ -1,10 +1,9 @@
-from datetime import timedelta
 import bcrypt
-from datetime import datetime, timezone
-import jwt
-from uuid import uuid4
+from datetime import timedelta, datetime, timezone
 from enum import StrEnum
-from uuid import UUID
+import jwt
+from uuid import UUID, uuid4
+
 from src.core.config import get_settings
 
 

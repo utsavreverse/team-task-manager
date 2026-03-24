@@ -1,8 +1,7 @@
-from typing import TYPE_CHECKING, Optional
 from datetime import datetime
-from sqlmodel import Field, SQLModel, Relationship
 from sqlalchemy import Column
-from sqlalchemy import DateTime as SADateTime
+from sqlmodel import Field, SQLModel, Relationship, DateTime as SADateTime
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
 # Although uuid7 is built in available in Python 3.14, but it is not backwards compatible with Python 3.13
@@ -13,6 +12,7 @@ from uuid6 import uuid7
 # when defining relationships in the Audit model.
 if TYPE_CHECKING:
     from models.user import User
+
 
 class Token(SQLModel, table=True):
     """
@@ -65,9 +65,6 @@ class Token(SQLModel, table=True):
         """,
         sa_column=Column(SADateTime(timezone=True), nullable=False),
     )
-
-    # String literal is not allowed with OR(|) operator, so imported the annotations from __future__
-    # to use the string literal for forward reference of the User and Task models.
 
     # This will map the relationships between models
     user: Optional["User"] = Relationship(

@@ -1,22 +1,23 @@
 import asyncio
-from uuid import UUID
 from datetime import datetime
-import structlog
-from zoneinfo import ZoneInfo
 from jinja2 import Template
+from pydantic import EmailStr
 from sqlmodel import select, func
 from sqlmodel.ext.asyncio.session import AsyncSession
-from pydantic import EmailStr
+import structlog
+from uuid import UUID
+from zoneinfo import ZoneInfo
 
+from src.core.config import get_settings
+from src.db.session import engine
+from src.models.audit import Audit
 from src.models.task import Task, Status
-from src.models.user import User
 from src.models.task_assignment import TaskAssignment
 from src.models.token import Token as DBToken
-from src.models.audit import Audit
-from src.worker.celery_app import celery_app
-from src.db.session import engine
-from src.core.config import get_settings
+from src.models.user import User
 from src.utils import send_email
+from src.worker.celery_app import celery_app
+
 
 settings = get_settings()
 logger = structlog.get_logger()
@@ -32,7 +33,6 @@ async def _create_audit_sync(
             task_id=UUID(task_id),
             previous_status=Status(previous_status) if previous_status else None,
             new_status=Status(new_status),
-            # Allowed default_factory to handle ID and timestamp safely
         )
         session.add(audit)
         await session.commit()
@@ -108,7 +108,7 @@ async def _get_digest_data():
         # Get today's date in IST
         today_ist = datetime.now(ZoneInfo("Asia/Kolkata")).date()
 
-        # Join Task -> Assignment -> User to find tasks due today for each assignee
+        # Join Task, TaskAssignment, and User to find tasks due today for each assignee
         query = (
             select(Task, User.email)
             .join(TaskAssignment, Task.id == TaskAssignment.task_id)
@@ -159,23 +159,23 @@ def send_daily_digest():
                 "Please enable HTML in your email client to view this email.",
             )
             logger.info(f"Digest sent to {email}")
-        
+
         return f"Daily digest successfully sent to {len(user_tasks)} users."
 
     except Exception as exc:
         logger.error("Daily digest failed", error=str(exc))
         return "Failed to send daily digest."
-    
+
+
 async def _cleanup_revoked_tokens_sync():
     """To delete revoked tokens from the database"""
+
     from sqlmodel import delete, or_, col
     from sqlalchemy.sql import func
+
     async with AsyncSession(engine) as session:
         stmt = delete(DBToken).where(
-            or_(
-                DBToken.revoked_status == True,
-                col(DBToken.expires_at) < func.now()
-            )
+            or_(DBToken.revoked_status == True, col(DBToken.expires_at) < func.now())
         )
         result = await session.exec(stmt)
         deleted_count = result.rowcount
@@ -188,6 +188,7 @@ def cleanup_revoked_tokens(self):
     """
     Background job to delete revoked tokens from the database.
     """
+
     try:
         logger.info("Executing token cleanup background task")
         deleted_count = asyncio.run(_cleanup_revoked_tokens_sync())

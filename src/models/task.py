@@ -1,14 +1,14 @@
-from typing import TYPE_CHECKING, Optional
-
+from datetime import datetime
+from enum import StrEnum
 from sqlalchemy import Column, DateTime
 from sqlmodel import Field, SQLModel, Relationship
+from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
 # Although uuid7 is built in available in Python 3.14, but it is not backwards compatible with Python 3.13
 # so used the uuid6 package which provides uuid7 functionality.
 from uuid6 import uuid7
-from enum import StrEnum
-from datetime import datetime
+
 
 # Specifying the type checking for the User and Audit models to avoid circular imports
 # when defining relationships in the Audit model.
@@ -93,9 +93,6 @@ class Task(SQLModel, table=True):
         sa_column=Column(DateTime(timezone=True)),
     )
 
-    # String literal is not allowed with OR(|) operator, so imported the annotations from __future__
-    # to use the string literal for forward reference of the User and Task models.
-
     # This will map the relationships between models
     audits: list["Audit"] = Relationship(
         back_populates="task", sa_relationship_kwargs={"lazy": "selectin"}
@@ -104,8 +101,12 @@ class Task(SQLModel, table=True):
     # Map models for avoid the errors
     creator: Optional["User"] = Relationship(
         back_populates="created_tasks",
-        sa_relationship_kwargs={"foreign_keys": "[Task.created_by_id]", "lazy": "selectin"},
+        sa_relationship_kwargs={
+            "foreign_keys": "[Task.created_by_id]",
+            "lazy": "selectin",
+        },
     )
     assignments: list["TaskAssignment"] = Relationship(
-        back_populates="task", sa_relationship_kwargs={"lazy": "selectin", "cascade": "all, delete-orphan"}
+        back_populates="task",
+        sa_relationship_kwargs={"lazy": "selectin", "cascade": "all, delete-orphan"},
     )

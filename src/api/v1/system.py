@@ -1,16 +1,16 @@
-import time
 from fastapi import APIRouter, Depends, HTTPException, status
+import redis.asyncio as redis
 from sqlalchemy import case
 from sqlmodel import select, func
 from sqlmodel.ext.asyncio.session import AsyncSession
-import redis.asyncio as redis
 import structlog
+import time
 
-from src.db.session import get_db
 from src.api.dependencies import require_admin
-from src.models.user import User
-from src.models.task import Task, Status
 from src.core.config import get_settings
+from src.db.session import get_db
+from src.models.task import Task, Status
+from src.models.user import User
 
 settings = get_settings()
 logger = structlog.get_logger()
@@ -66,7 +66,7 @@ async def get_metrics(
     """
     Get system metrics. Only accessible by admins.
     """
-    
+
     # User Count
     user_count = (await session.exec(select(func.count(User.id)))).one()
 

@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Response
-from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
 
-from src.db.session import get_db
 from src.api.dependencies import require_manager
+from src.db.session import get_db
 from src.models.user import User, Role
 from src.schemas.user import UserRead, UserRoleUpdate
 

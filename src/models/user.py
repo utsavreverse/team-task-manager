@@ -1,13 +1,13 @@
-from typing import TYPE_CHECKING
-
-from sqlmodel import Field, SQLModel, Relationship
-from pydantic import EmailStr
 from enum import StrEnum
+from pydantic import EmailStr
+from sqlmodel import Field, SQLModel, Relationship
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 # Although uuid7 is built in available in Python 3.14, but it is not backwards compatible with Python 3.13
 # so used the uuid6 package which provides uuid7 functionality.
 from uuid6 import uuid7
+
 
 # Specifying the type checking for the User model to avoid circular imports
 # when defining relationships in the Audit model.
@@ -71,20 +71,24 @@ class User(SQLModel, table=True):
         default=Role.member,
     )
 
-    # String literal is not allowed with OR(|) operator, so imported the annotations from __future__
-    # to use the string literal for forward reference of the User and Task models.
-
-    # This will map relationship, add this to avoid errors
+    # This will map foreign keys, add this to avoid errors
 
     # Updated tracking of created tasks
     created_tasks: list["Task"] = Relationship(
         back_populates="creator",
-        sa_relationship_kwargs={"foreign_keys": "[Task.created_by_id]", "lazy": "selectin"},
+        sa_relationship_kwargs={
+            "foreign_keys": "[Task.created_by_id]",
+            "lazy": "selectin",
+        },
     )
     # New task assignments track!
     assignments: list["TaskAssignment"] = Relationship(
         back_populates="user",
-        sa_relationship_kwargs={"foreign_keys": "[TaskAssignment.user_id]", "lazy": "selectin", "cascade": "all, delete-orphan"},
+        sa_relationship_kwargs={
+            "foreign_keys": "[TaskAssignment.user_id]",
+            "lazy": "selectin",
+            "cascade": "all, delete-orphan",
+        },
     )
 
     # This will map the relationships between models

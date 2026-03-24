@@ -1,15 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException, status, Response
-from src.models.task_assignment import TaskAssignment
-from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
 
-from src.db.session import get_db
 from src.api.dependencies import get_current_user, require_manager
-from src.models.user import User, Role
+from src.db.session import get_db
 from src.models.task import Task, Status
+from src.models.task_assignment import TaskAssignment
+from src.models.user import User, Role
 from src.schemas.task import TaskCreate, TaskRead, TaskUpdate, TaskAssign
 from src.worker.tasks import create_audit_log_entry, send_task_assignment_email
+
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 

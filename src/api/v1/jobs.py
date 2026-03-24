@@ -1,10 +1,11 @@
+from celery.result import AsyncResult
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from celery.result import AsyncResult
 
 from src.api.dependencies import get_current_user
-from src.worker.celery_app import celery_app
 from src.models.user import User
+from src.worker.celery_app import celery_app
+
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 

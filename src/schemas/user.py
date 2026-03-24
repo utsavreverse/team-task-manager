@@ -1,6 +1,4 @@
-from pydantic import BaseModel, EmailStr, Field, field_validator
-import re
-from zxcvbn import zxcvbn
+from pydantic import BaseModel, EmailStr, Field
 from uuid import UUID
 
 # Importing the role from the user model
