@@ -1,6 +1,8 @@
 from typing import TYPE_CHECKING, Optional
 from datetime import datetime
 from sqlmodel import Field, SQLModel, Relationship
+from sqlalchemy import Column
+from sqlalchemy import DateTime as SADateTime
 from uuid import UUID
 
 # Although uuid7 is built in available in Python 3.14, but it is not backwards compatible with Python 3.13
@@ -61,7 +63,7 @@ class Token(SQLModel, table=True):
         This field will store the expiration time of the token.
         It is a required field and cannot be null.
         """,
-        nullable=False
+        sa_column=Column(SADateTime(timezone=True), nullable=False),
     )
 
     # String literal is not allowed with OR(|) operator, so imported the annotations from __future__

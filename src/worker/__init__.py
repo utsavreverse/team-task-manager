@@ -1,2 +1,2 @@
-from celery_app import *
-from tasks import *
+from src.worker.celery_app import *
+from src.worker.tasks import *

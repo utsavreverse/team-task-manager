@@ -2,6 +2,9 @@
 x-app-base: &app-base
   build:
     context: .
+    extra_hosts:
+      - "pypi.org:151.101.192.223"
+      - "files.pythonhosted.org:167.82.56.223"
   restart: always
   dns:
     - 8.8.8.8
@@ -38,6 +41,18 @@ services:
     <<: *app-base
     container_name: task-manager-celery-beat
     command: celery -A src.worker.celery_app beat --loglevel=info
+
+  flower:
+    <<: *app-base
+    container_name: task-manager-celery-flower
+    command: celery -A src.worker.celery_app flower --port=5555 --timeout=30
+    depends_on:
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_started
+    ports:
+      - "5555:5555"
 
   db:
     image: postgres:15-alpine
