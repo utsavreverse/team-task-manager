@@ -2,7 +2,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from typing import AsyncGenerator
 
-# importing settiong module
+# importing setting module
 from src.core.config import get_settings
 
 # creating instance of settings
