@@ -1,5 +1,5 @@
 from typing import TYPE_CHECKING, Optional
-
+from datetime import datetime
 from sqlmodel import Field, SQLModel, Relationship
 from uuid import UUID
 
@@ -54,6 +54,14 @@ class Token(SQLModel, table=True):
         The default value of this field is False, which means the token is active when it is created.
         """,
         default=False,
+    )
+    expires_at: datetime = Field(
+        title="Expiration Time of the Token",
+        description="""
+        This field will store the expiration time of the token.
+        It is a required field and cannot be null.
+        """,
+        nullable=False
     )
 
     # String literal is not allowed with OR(|) operator, so imported the annotations from __future__

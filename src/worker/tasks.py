@@ -11,6 +11,7 @@ from pydantic import EmailStr
 from src.models.task import Task, Status
 from src.models.user import User
 from src.models.task_assignment import TaskAssignment
+from src.models.token import Token as DBToken
 from src.models.audit import Audit
 from src.worker.celery_app import celery_app
 from src.db.session import engine
@@ -164,3 +165,34 @@ def send_daily_digest():
     except Exception as exc:
         logger.error("Daily digest failed", error=str(exc))
         return "Failed to send daily digest."
+    
+async def _cleanup_revoked_tokens_sync():
+    """To delete revoked tokens from the database"""
+    from sqlmodel import delete, or_, col
+    from sqlalchemy.sql import func
+    async with AsyncSession(engine) as session:
+        stmt = delete(DBToken).where(
+            or_(
+                DBToken.revoked_status == True,
+                col(DBToken.expires_at) < func.now()
+            )
+        )
+        result = await session.exec(stmt)
+        deleted_count = result.rowcount
+        await session.commit()
+        return deleted_count
+
+
+@celery_app.task(name="tasks.cleanup_revoked_tokens", bind=True, max_retries=3)
+def cleanup_revoked_tokens(self):
+    """
+    Background job to delete revoked tokens from the database.
+    """
+    try:
+        logger.info("Executing token cleanup background task")
+        deleted_count = asyncio.run(_cleanup_revoked_tokens_sync())
+        return f"Successfully cleaned up {deleted_count} revoked tokens."
+
+    except Exception as exc:
+        logger.error("Failed to clean up revoked tokens, retrying ...", error=str(exc))
+        raise self.retry(exc=exc, countdown=60)

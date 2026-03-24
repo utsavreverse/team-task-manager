@@ -4,6 +4,7 @@ from fastapi_limiter.depends import RateLimiter
 import jwt
 from sqlmodel.ext.asyncio.session import AsyncSession
 from sqlmodel import select
+from datetime import datetime, timezone
 from uuid import UUID
 
 from src.db.session import get_db
@@ -81,19 +82,6 @@ async def login(
             detail="Incorrect email or password",
         )
 
-    # If user have any existing valid tokens, revoke them
-    stmt_token = select(DBToken).where(
-        DBToken.user_id == user.id, DBToken.revoked_status == False
-    )
-    result_tokens = await db.exec(stmt_token)
-    existing_tokens = result_tokens.all()
-
-    for token in existing_tokens:
-        token.revoked_status = True
-        db.add(token)
-
-    await db.commit()
-
     # Creates new access and refresh tokens for the user
     access_token = create_access_token(subject=user.id)
     refresh_token = create_refresh_token(subject=user.id)
@@ -102,7 +90,11 @@ async def login(
     payload = decode_token(refresh_token, type=TokenType.refresh)
 
     # Store the JTI of the refresh token in the database for future revocation checks
-    db_token = DBToken(user_id=user.id, jti=UUID(payload["jti"]))
+    db_token = DBToken(
+        user_id=user.id,
+        jti=UUID(payload["jti"]),
+        expires_at=datetime.fromtimestamp(payload["exp"], tz=timezone.utc),
+    )
     db.add(db_token)
     await db.commit()
 
@@ -165,7 +157,11 @@ async def refresh(
     new_payload = decode_token(new_refresh_token, type=TokenType.refresh)
 
     # Store the JTI of the new refresh token in the database for future revocation checks
-    db_token = DBToken(user_id=existing_token.user_id, jti=UUID(new_payload["jti"]))
+    db_token = DBToken(
+        user_id=existing_token.user_id,
+        jti=UUID(new_payload["jti"]),
+        expires_at=datetime.fromtimestamp(new_payload["exp"], tz=timezone.utc),
+    )
     db.add(db_token)
     await db.commit()
 

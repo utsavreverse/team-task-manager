@@ -42,4 +42,10 @@ celery_app.conf.beat_schedule = {
         "task": "tasks.send_daily_digest",
         "schedule": crontab(hour=5, minute=0),  # Runs at 5:00 AM UTC (10:30 AM IST)
     },
+    "cleanup-revoked-tokens": {
+        "task": "tasks.cleanup_revoked_tokens",
+        "schedule": crontab(
+            hour=6, minute=30
+        ),  # Runs daily at 6:30 PM UTC (12:00 AM IST)
+    },
 }
