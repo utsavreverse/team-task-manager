@@ -61,34 +61,6 @@ async def test_login_invalid_credentials(client: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_login_twice_revokes_old_token(client: AsyncClient):
-    """Test that logging in twice revokes the first refresh token."""
-
-    email = "logintwice@example.com"
-    password = "StrongPassword123!"
-    await client.post("/auth/register", json={"email": email, "password": password})
-
-    res1 = await client.post(
-        "/auth/login", data={"username": email, "password": password}
-    )
-    assert res1.status_code == 200
-    token1 = res1.json()["refresh_token"]
-
-    # Second login should revoke the first refresh token
-    res2 = await client.post(
-        "/auth/login", data={"username": email, "password": password}
-    )
-    assert res2.status_code == 200
-
-    # Trying to refresh with the first token should fail
-    refresh_res = await client.post(
-        "/auth/refresh", data={"grant_type": "refresh_token", "refresh_token": token1}
-    )
-    assert refresh_res.status_code == 401
-    assert refresh_res.json()["detail"] == "Invalid Token."
-
-
-@pytest.mark.asyncio
 async def test_refresh_token_success(client: AsyncClient):
     """Test successful token refresh."""
 

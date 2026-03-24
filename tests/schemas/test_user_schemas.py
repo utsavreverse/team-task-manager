@@ -23,7 +23,7 @@ def test_password_zxcvbn_weak(monkeypatch):
             "suggestions": ["Add another word or two.", "Uncommon words are better."]
         },
     }
-    monkeypatch.setattr("src.schemas.user.zxcvbn", lambda x: mock_result)
+    monkeypatch.setattr("src.utils.password.zxcvbn", lambda x: mock_result)
 
     with pytest.raises(ValidationError) as exc_info:
         # Meets regex, but we mock zxcvbn to return weak score
@@ -37,7 +37,7 @@ def test_password_zxcvbn_weak_no_suggestions(monkeypatch):
     """Test password that fails zxcvbn but has no specific feedback suggestions."""
 
     mock_result = {"score": 2, "feedback": {}}  # No suggestions
-    monkeypatch.setattr("src.schemas.user.zxcvbn", lambda x: mock_result)
+    monkeypatch.setattr("src.utils.password.zxcvbn", lambda x: mock_result)
 
     with pytest.raises(ValidationError) as exc_info:
         UserCreate(email="test@example.com", password="StrongPassword123!")

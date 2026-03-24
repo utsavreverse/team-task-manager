@@ -1,7 +1,7 @@
 from pydantic import AfterValidator
 import re
 from typing import Annotated
-import zxcvbn
+from zxcvbn import zxcvbn
 
 
 def validate_password_strength(password: str) -> str:
@@ -14,7 +14,7 @@ def validate_password_strength(password: str) -> str:
         )
 
     # zxcvbn validation
-    result = zxcvbn.zxcvbn(password)
+    result = zxcvbn(password)
     # Using .get() to prevent KeyErrors
     score = result.get("score", 0)
 
