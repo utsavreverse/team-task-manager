@@ -46,15 +46,21 @@ async def list_tasks(
     """
     This endpoint returns a list of tasks based on the role of the current user:
     - If the user is a Member, it returns only the tasks that are assigned to them.
-    - If the user is a Manager or Admin, it returns all tasks in the system.
+    - If the user is a Manager, return tasks that assigned by them or assigned to them or created by them.
+    - If the user is a Admin, it returns all tasks in the system.
     """
 
-    # If the current user is member return only tasks assigned to them
-    # If it is admin or manager return list of all tasks
     if current_user.role == Role.member:
         # Fetch only tasks where the member has a TaskAssignment associated with it
         stmt = select(Task).where(
             Task.assignments.any(TaskAssignment.user_id == current_user.id)
+        )
+    elif current_user.role == Role.manager:
+        # Fetch tasks where the manager is either the assigner or assignee
+        stmt = select(Task).where(
+            (Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id))
+            | (Task.assignments.any(TaskAssignment.user_id == current_user.id))
+            | (Task.created_by_id == current_user.id)
         )
     else:
         stmt = select(Task)
