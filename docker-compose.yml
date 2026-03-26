@@ -28,9 +28,9 @@ services:
   api:
     <<: *app-base # This injects everything from x-app-base above
     container_name: task-manager-api
-    command: sh -c "alembic upgrade head && uvicorn src.main:app --host 0.0.0.0 --port 5000 --reload --reload-dir src"
+    command: sh -c "alembic upgrade head && uvicorn src.main:app --host 0.0.0.0  --reload --reload-dir src"
     ports:
-      - "5000:5000"
+      - "8000"
 
   worker:
     <<: *app-base
@@ -52,22 +52,22 @@ services:
       worker:
         condition: service_started
     ports:
-      - "5555:5555"
+      - "5555"
 
   db:
     image: postgres:15-alpine
     container_name: task-manager-db
     restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: taskdb
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5431:5432"
+      - "5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d taskdb"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -77,7 +77,7 @@ services:
     container_name: task-manager-redis
     restart: always
     ports:
-      - "6379:6379"
+      - "6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
