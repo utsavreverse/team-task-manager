@@ -1,4 +1,5 @@
 from httpx import AsyncClient
+from uuid import uuid4
 import pytest
 
 
@@ -6,13 +7,15 @@ import pytest
 @pytest.mark.healthcheck
 async def test_register_user(client: AsyncClient):
     """Test successful user registration."""
+
+    test_email = f"test_{uuid4()}@example.com"
     response = await client.post(
         "/auth/register",
-        json={"email": "test@example.com", "password": "StrongPassword123!"},
+        json={f"email": test_email, "password": "StrongPassword123!"},
     )
     assert response.status_code == 200
     data = response.json()
-    assert data["email"] == "test@example.com"
+    assert data["email"] == test_email
     assert "id" in data
     assert data["role"] == "member"
 
@@ -36,7 +39,7 @@ async def test_register_duplicate_email(client: AsyncClient):
 async def test_login_success(client: AsyncClient):
     """Test successful login and token issuance."""
 
-    email = "login@example.com"
+    email = f"login_{uuid4()}@example.com"
     password = "StrongPassword123!"
     await client.post("/auth/register", json={"email": email, "password": password})
 
@@ -67,7 +70,7 @@ async def test_login_invalid_credentials(client: AsyncClient):
 async def test_refresh_token_success(client: AsyncClient):
     """Test successful token refresh."""
 
-    email = "refresh@example.com"
+    email = f"refresh_{uuid4()}@example.com"
     password = "StrongPassword123!"
     await client.post("/auth/register", json={"email": email, "password": password})
 
@@ -100,7 +103,7 @@ async def test_refresh_token_invalid(client: AsyncClient):
 async def test_logout_success(client: AsyncClient):
     """Test successful logout and token revocation."""
 
-    email = "logout@example.com"
+    email = f"logout_{uuid4()}@example.com"
     password = "StrongPassword123!"
     await client.post("/auth/register", json={"email": email, "password": password})
 

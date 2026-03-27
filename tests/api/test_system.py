@@ -3,7 +3,6 @@ import pytest
 
 
 @pytest.mark.asyncio
-@pytest.mark.healthcheck
 async def test_health_check(client: AsyncClient):
     """Test system health check endpoint."""
     response = await client.get("/system/health")

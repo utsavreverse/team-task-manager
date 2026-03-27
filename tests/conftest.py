@@ -4,7 +4,7 @@ import os
 import pytest
 import pytest_asyncio
 from typing import AsyncGenerator
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 
 def pytest_configure(config):
@@ -65,7 +65,7 @@ async def db_session(db_engine) -> AsyncGenerator[AsyncSession, None]:
 
 
 @pytest_asyncio.fixture(scope="function")
-async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
+async def client(db_session) -> AsyncGenerator[AsyncClient, None]:
     """Provide an AsyncClient for testing FastAPI endpoints."""
 
     async def override_get_db():
@@ -73,27 +73,34 @@ async def client(db_session: AsyncSession) -> AsyncGenerator[AsyncClient, None]:
 
     app.dependency_overrides[get_db] = override_get_db
 
-    from fastapi_limiter import FastAPILimiter
+    # Manually inject the semaphore into the app state for testing.
+    app.state.auth_semaphore = asyncio.Semaphore(10)
 
-    # Always ensure a mock redis is used during tests
+    # 1 Setup the mock redis
     mock_redis = AsyncMock()
     mock_redis.get = AsyncMock(return_value=None)
     mock_redis.set = AsyncMock(return_value=None)
-    mock_redis.eval = AsyncMock(return_value=1)  # Successful rate limit check
+    mock_redis.eval = AsyncMock(return_value=1)
+    mock_redis.close = AsyncMock() 
 
-    FastAPILimiter.redis = mock_redis
-    FastAPILimiter.identifier = AsyncMock(return_value="test-user")
-    FastAPILimiter.http_callback = AsyncMock(return_value=None)
+    # Patch the rate limiter initialization BEFORE starting the app
+    # This prevents the lifespan from trying to connect to real Redis and crashing
+    with patch("src.main.init_rate_limiter", new_callable=AsyncMock):
+        
+        from fastapi_limiter import FastAPILimiter
+        FastAPILimiter.redis = mock_redis
+        FastAPILimiter.identifier = AsyncMock(return_value="test-user")
+        FastAPILimiter.http_callback = AsyncMock(return_value=None)
 
-    # Mock the redis client in the system API to avoid connection errors in health checks
-    import src.api.v1.system
+        # Mock the redis client in the system API
+        import src.api.v1.system
+        src.api.v1.system.redis_client = mock_redis
 
-    src.api.v1.system.redis_client = mock_redis
-
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://testserver"
-    ) as ac:
-        yield ac
+        # Start the client. 
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as ac:
+            yield ac
 
     app.dependency_overrides.clear()
 
