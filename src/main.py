@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi_limiter import FastAPILimiter
+import asyncio
 import structlog
 import time
 import uuid
@@ -19,15 +20,19 @@ from src.api.v1.system import router as system_router
 logger = structlog.get_logger()
 settings = get_settings()
 
+
 # This will define the lifespan of the application, which is used to initialize
-#the rate limiter before the app starts handling requests.
+# the rate limiter before the app starts handling requests.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_rate_limiter()
+    # Initialize the auth semaphore for throttling
+    app.state.auth_semaphore = asyncio.Semaphore(settings.AUTH_CONCURRENCY_LIMIT)
     try:
         yield
     finally:
         await FastAPILimiter.close()
+
 
 def create_app() -> FastAPI:
     """Initialize the FastAPI application and configure its dependencies."""

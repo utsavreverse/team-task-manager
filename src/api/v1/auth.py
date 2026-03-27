@@ -1,5 +1,6 @@
+import asyncio
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status, Response, Form
+from fastapi import APIRouter, Depends, HTTPException, status, Response, Form, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from fastapi_limiter.depends import RateLimiter
 import jwt
@@ -7,6 +8,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
 
+from src.core.config import get_settings
 from src.core.security import (
     get_password_hash,
     verify_password,
@@ -24,12 +26,44 @@ from src.schemas.token import Token
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+settings = get_settings()
+
+
+async def auth_throttler(request: Request):
+    """
+    Limits concurrent requests to auth endpoints, with a timeout safety net.
+    """
+    
+    semaphore = request.app.state.auth_semaphore
+    
+    try:
+        # Attempt to acquire the lock, but give up after timeout time
+        await asyncio.wait_for(semaphore.acquire(), timeout=settings.THROTTLE_TIMEOUT_SECONDS)
+        
+        try:
+            # Proceed to the endpoint logic if the lock is acquired successfully
+            yield
+        
+        finally:
+            # Ensure the lock is ALWAYS released, even if the endpoint crashes
+            semaphore.release()
+            
+    except asyncio.TimeoutError:
+        # If timeout time pass without getting the lock, reject the request
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="The authentication service is currently experiencing high traffic. Please try again in a few seconds."
+        )
+
 
 # This will take data in application/json format
 @router.post(
     "/register",
     response_model=UserRead,
-    dependencies=[Depends(RateLimiter(times=5, seconds=3600))],
+    dependencies=[
+        Depends(RateLimiter(times=5, seconds=3600)),
+        Depends(auth_throttler),
+    ],
 )
 async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
     """
@@ -59,7 +93,10 @@ async def register(user_in: UserCreate, db: AsyncSession = Depends(get_db)):
 @router.post(
     "/login",
     response_model=Token,
-    dependencies=[Depends(RateLimiter(times=5, seconds=300))],
+    dependencies=[
+        Depends(RateLimiter(times=5, seconds=300)),
+        Depends(auth_throttler),
+    ],
 )
 async def login(
     form_data: OAuth2PasswordRequestForm = Depends(), db: AsyncSession = Depends(get_db)
@@ -110,7 +147,10 @@ async def login(
 @router.post(
     "/refresh",
     response_model=Token,
-    dependencies=[Depends(RateLimiter(times=20, seconds=60))],
+    dependencies=[
+        Depends(RateLimiter(times=20, seconds=60)),
+        Depends(auth_throttler),
+    ],
 )
 async def refresh(
     grant_type: str = Form(pattern="refresh_token"),
@@ -174,7 +214,13 @@ async def refresh(
 
 
 # This will take data in application/x-www-form-urlencoded format
-@router.post("/logout", dependencies=[Depends(RateLimiter(times=2, seconds=60))])
+@router.post(
+    "/logout",
+    dependencies=[
+        Depends(RateLimiter(times=2, seconds=60)),
+        Depends(auth_throttler),
+    ],
+)
 async def logout(
     token: str = Form(),
     token_type_hint: str | None = Form(default=None),

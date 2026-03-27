@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
+    # Throttling
+    AUTH_CONCURRENCY_LIMIT: int = 10
+    THROTTLE_TIMEOUT_SECONDS: float = 10.0
+
     # SMTP
     SMTP_EMAIL: EmailStr
     SMTP_PASSWORD: str
