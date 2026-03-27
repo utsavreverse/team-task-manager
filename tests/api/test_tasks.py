@@ -4,6 +4,7 @@ from uuid import uuid4
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_create_task_admin(client: AsyncClient, admin_headers: dict):
     """Test task creation by an admin."""
     response = await client.post(
@@ -33,6 +34,7 @@ async def test_create_task_member_denied(client: AsyncClient, member_headers: di
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_get_tasks_authenticated(client: AsyncClient, member_headers: dict):
     """Test fetching tasks as an authenticated user."""
     response = await client.get("/tasks/", headers=member_headers)
@@ -49,6 +51,7 @@ async def test_get_tasks_admin(client: AsyncClient, admin_headers: dict):
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_get_assigned_tasks(
     client: AsyncClient, admin_headers: dict, member_user
 ):
@@ -148,6 +151,30 @@ async def test_update_task_member_restricted_fields(
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
+async def test_assign_task_by_admin(
+    client: AsyncClient, admin_headers: dict, member_user
+):
+    """Test assigning a task to a user by an admin."""
+    task_res = await client.post(
+        "/tasks/",
+        headers=admin_headers,
+        json={"title": "T5", "due_date": "2026-12-30T12:00:00+00:00"},
+    )
+    t_id = task_res.json()["id"]
+
+    response = await client.patch(
+        f"/tasks/{t_id}/assign",
+        headers=admin_headers,
+        json={"assignee_ids": [str(member_user.id)]},
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()["assignments"]) == 1
+    assert response.json()["assignments"][0]["user_id"] == str(member_user.id)
+
+
+@pytest.mark.asyncio
 async def test_assign_task_not_found(
     client: AsyncClient, admin_headers: dict, member_user
 ):
@@ -178,6 +205,7 @@ async def test_assign_task_user_not_found(client: AsyncClient, admin_headers: di
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_unassign_task(client: AsyncClient, admin_headers: dict, member_user):
     """Test unassigning a user from a task."""
     task_res = await client.post(
@@ -225,6 +253,7 @@ async def test_unassign_task_not_found(
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_delete_task(client: AsyncClient, admin_headers: dict):
     """Test deleting a task."""
     task_res = await client.post(
@@ -244,6 +273,7 @@ async def test_delete_task(client: AsyncClient, admin_headers: dict):
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_update_task_status_as_admin(client: AsyncClient, admin_headers: dict):
     """Test updating task status as an admin."""
     create_res = await client.post(

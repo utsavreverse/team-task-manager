@@ -3,6 +3,7 @@ import pytest
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_register_user(client: AsyncClient):
     """Test successful user registration."""
     response = await client.post(
@@ -31,6 +32,7 @@ async def test_register_duplicate_email(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_login_success(client: AsyncClient):
     """Test successful login and token issuance."""
 
@@ -61,6 +63,7 @@ async def test_login_invalid_credentials(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_refresh_token_success(client: AsyncClient):
     """Test successful token refresh."""
 
@@ -93,6 +96,7 @@ async def test_refresh_token_invalid(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_logout_success(client: AsyncClient):
     """Test successful logout and token revocation."""
 

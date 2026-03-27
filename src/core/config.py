@@ -1,3 +1,4 @@
+from datetime import timedelta
 from functools import lru_cache
 from pathlib import Path
 from pydantic import EmailStr, AnyUrl
@@ -26,6 +27,10 @@ class Settings(BaseSettings):
     # Database & Redis - AnyUrl enforces pattern validation at startup time
     DATABASE_URL: AnyUrl
     REDIS_URL: AnyUrl
+
+    # Config for health check of API
+    REDIS_KEY_HEALTH: str = "api:health_tests"
+    HEALTH_TESTS_MAX_AGE: timedelta = timedelta(minutes=15)
 
     # JWT Authentication
     JWT_SECRET_ACCESS: str

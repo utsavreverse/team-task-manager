@@ -29,6 +29,7 @@ def manager_headers(manager_user: User) -> dict:
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_admin_delete_user(client: AsyncClient, admin_headers: dict, member_user):
     """Test that an admin can delete a user."""
     response = await client.delete(f"/users/{member_user.id}", headers=admin_headers)
@@ -76,6 +77,7 @@ async def test_manager_cannot_delete_admin(
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_assign_role_success(
     client: AsyncClient, admin_headers: dict, member_user
 ):

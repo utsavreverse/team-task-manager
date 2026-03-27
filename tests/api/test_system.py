@@ -3,6 +3,7 @@ import pytest
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_health_check(client: AsyncClient):
     """Test system health check endpoint."""
     response = await client.get("/system/health")
@@ -14,6 +15,7 @@ async def test_health_check(client: AsyncClient):
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_metrics_admin(client: AsyncClient, admin_headers: dict):
     """Test system metrics endpoint as an admin."""
     response = await client.get("/system/metrics", headers=admin_headers)

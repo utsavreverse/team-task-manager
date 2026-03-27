@@ -1,4 +1,6 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
+import json
 import redis.asyncio as redis
 from sqlalchemy import case
 from sqlmodel import select, func
@@ -51,6 +53,32 @@ async def health_check(session: AsyncSession = Depends(get_db)):
         health["status"] = "unhealthy"
         health["details"]["redis"] = "down"
 
+    # API Check
+    try:
+        raw = await redis_client.get(str(settings.REDIS_KEY_HEALTH))
+        if raw:
+            tests_status = json.loads(raw)
+            health["details"]["api_tests"] = tests_status
+            status_check = tests_status.get("status")
+            last_run_at = tests_status.get("last_run_at")
+
+            if status_check != "pass":
+                health["status"] = "unhealthy"
+
+            if last_run_at:
+                dt = datetime.fromisoformat(last_run_at)
+                age = datetime.now(timezone.utc) - dt
+                if age > settings.HEALTH_TESTS_MAX_AGE:
+                    health["details"]["api_tests"]["stale"] = True
+
+        else:
+            health["details"]["api_tests"] = {"status": "unknown"}
+    
+    except Exception as e:
+        logger.error("Failed to read API test health from Redis", error=str(e))
+        health["details"]["api_tests"] = {"status": "unknown"}
+
+    # Checking whether health status is healthy or unhealthy
     if health["status"] == "unhealthy":
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=health

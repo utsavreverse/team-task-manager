@@ -9,6 +9,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from src.core.config import get_settings
+from src.core.health_check import main as run_health_check
 from src.db.session import engine
 from src.models.audit import Audit
 from src.models.task import Task, Status
@@ -196,4 +197,23 @@ def cleanup_revoked_tokens(self):
 
     except Exception as exc:
         logger.error("Failed to clean up revoked tokens, retrying ...", error=str(exc))
+        raise self.retry(exc=exc, countdown=60)
+
+
+@celery_app.task(name="tasks.api_health_status", bind=True, max_retries=3)
+def api_health_status(self):
+    """
+    Background job to check the health status of the API.
+    """
+    try:
+        logger.info("Executing API health status check")
+        return_code = run_health_check()
+        if return_code == 0:
+            logger.info("API health check passed")
+            return "API is healthy."
+        else:
+            logger.warning("API health check failed")
+            return "API health check failed."
+    except Exception as exc:
+        logger.error("Failed to check API health status, retrying ...", error=str(exc))
         raise self.retry(exc=exc, countdown=60)

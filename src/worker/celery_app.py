@@ -1,3 +1,4 @@
+from datetime import timedelta
 from celery import Celery
 from celery.schedules import crontab
 from celery.signals import setup_logging as celery_setup_logging
@@ -47,5 +48,9 @@ celery_app.conf.beat_schedule = {
         "schedule": crontab(
             hour=6, minute=30
         ),  # Runs daily at 6:30 PM UTC (12:00 AM IST)
+    },
+    "api-health-status": {
+        "task": "tasks.api_health_status",
+        "schedule": timedelta(minutes=5),  # Runs every 5 minutes
     },
 }
