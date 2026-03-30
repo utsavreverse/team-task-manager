@@ -52,7 +52,7 @@ async def get_current_user(
     return user
 
 
-async def require_admin(current_user: User = Depends(get_current_user)) -> User:
+async def require_auth_admin(current_user: User = Depends(get_current_user)) -> User:
     """
     This dependency will identify the current user using the get_current_user dependency and
     check if the user's role is admin. If the user is not an admin, it will raise an HTTPException
@@ -67,9 +67,9 @@ async def require_admin(current_user: User = Depends(get_current_user)) -> User:
     return current_user
 
 
-async def require_manager(current_user: User = Depends(get_current_user)) -> User:
+async def require_auth_manager(current_user: User = Depends(get_current_user)) -> User:
     """
-    Similar to the require_admin dependency, this dependency will check if the current user's role
+    Similar to the require_auth_admin dependency, this dependency will check if the current user's role
     is manager, manager role will have access to all the endpoints including of members and admins, that's why
     Admin role is also added in this one.
     """

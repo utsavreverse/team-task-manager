@@ -3,7 +3,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
 
-from src.api.dependencies import get_current_user, require_manager
+from src.api.dependencies import get_current_user, require_auth_manager
 from src.db.session import get_db
 from src.models.task import Task, Status
 from src.models.task_assignment import TaskAssignment
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/tasks", tags=["tasks"])
 async def create_task(
     task_in: TaskCreate,
     current_user: User = Depends(
-        require_manager
+        require_auth_manager
     ),  # Only Managers/Admins can create tasks
     db: AsyncSession = Depends(get_db),
 ):
@@ -71,7 +71,7 @@ async def list_tasks(
 
 @router.get("/assigned", response_model=list[TaskRead])
 async def list_assigned_tasks(
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_auth_manager),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -169,7 +169,7 @@ async def update_task(
 async def assign_task(
     task_id: UUID,
     assignment: TaskAssign,
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_auth_manager),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -232,7 +232,7 @@ async def assign_task(
 async def unassign_task(
     task_id: UUID,
     unassignment: TaskAssign,  # We can reuse the same schema!
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_auth_manager),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -286,7 +286,7 @@ async def unassign_task(
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_task(
     task_id: UUID,
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_auth_manager),
     db: AsyncSession = Depends(get_db),
 ):
     """

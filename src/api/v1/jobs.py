@@ -2,7 +2,7 @@ from celery.result import AsyncResult
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 
-from src.api.dependencies import require_admin
+from src.api.dependencies import require_auth_admin
 from src.models.user import User
 from src.worker.celery_app import celery_app
 
@@ -19,7 +19,7 @@ class JobStatus(BaseModel):
 @router.get("/{job_id}", response_model=JobStatus)
 async def get_job_status(
     job_id: str,
-    admin: User = Depends(require_admin),
+    admin: User = Depends(require_auth_admin),
 ):
     """
     Get the status of a Celery background job by its ID.

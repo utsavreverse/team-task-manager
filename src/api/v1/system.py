@@ -8,7 +8,7 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 import structlog
 import time
 
-from src.api.dependencies import require_admin
+from src.api.dependencies import require_auth_admin
 from src.core.config import get_settings
 from src.db.session import get_db
 from src.models.task import Task, Status
@@ -89,7 +89,7 @@ async def health_check(session: AsyncSession = Depends(get_db)):
 
 @router.get("/metrics")
 async def get_metrics(
-    session: AsyncSession = Depends(get_db), admin: User = Depends(require_admin)
+    session: AsyncSession = Depends(get_db), admin: User = Depends(require_auth_admin)
 ):
     """
     Get system metrics. Only accessible by admins.

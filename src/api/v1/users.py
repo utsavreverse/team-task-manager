@@ -3,7 +3,7 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
 
-from src.api.dependencies import require_manager
+from src.api.dependencies import require_auth_manager
 from src.db.session import get_db
 from src.models.user import User, Role
 from src.schemas.user import UserRead, UserRoleUpdate
@@ -15,7 +15,7 @@ router = APIRouter(prefix="/users", tags=["users"])
 async def delete_user(
     user_id: UUID,
     # Manager check before the process begains
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_auth_manager),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -61,7 +61,7 @@ async def delete_user(
 async def assign_role(
     user_id: UUID,
     role_update: UserRoleUpdate,
-    current_user: User = Depends(require_manager),
+    current_user: User = Depends(require_auth_manager),
     db: AsyncSession = Depends(get_db),
 ):
     """
