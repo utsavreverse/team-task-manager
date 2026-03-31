@@ -36,6 +36,7 @@ services:
     depends_on:
       - api
       - flower
+      - oauth2-proxy
 
   # ----------------------------------------------
   # 2. THE MIGRATOR: Runs once and exits
@@ -143,6 +144,42 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+
+  # ----------------------------------------------
+  # 6. OAUTH2 PROXY (Google SSO)
+  # ----------------------------------------------
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.6.0
+    container_name: task-manager-oauth2-proxy
+    restart: always
+    dns:
+      - 8.8.8.8
+    environment:
+      # Provider config
+      OAUTH2_PROXY_PROVIDER: "google"
+      OAUTH2_PROXY_CLIENT_ID: "${OAUTH2_PROXY_CLIENT_ID}"
+      OAUTH2_PROXY_CLIENT_SECRET: "${OAUTH2_PROXY_CLIENT_SECRET}"
+
+      # Since we're using Nginx reverse proxy, OAuth2 upstreams isn't strictly needed
+      # because Nginx is handling routing. We just set it to a dummy upstream.
+      OAUTH2_PROXY_UPSTREAMS: "file:///dev/null"
+      OAUTH2_PROXY_HTTP_ADDRESS: "0.0.0.0:4180"
+
+      # Cookie settings (Generate a 32-byte secret)
+      # e.g., open terminal and run: python -c 'import os,base64; print(base64.urlsafe_b64encode(os.urandom(32)).decode())'
+      OAUTH2_PROXY_COOKIE_SECRET: "${OAUTH2_PROXY_COOKIE_SECRET}"
+      OAUTH2_PROXY_COOKIE_SECURE: "true" # Must be true if your site uses HTTPS (which it does based on your nginx conf)
+      OAUTH2_PROXY_COOKIE_EXPIRE: "12h"
+      OAUTH2_PROXY_COOKIE_REFRESH: "30m"
+
+      # Allowed emails (Use "*" for anyone with a google account, or "@yourcompany.com" to restrict it)
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+
+      # Set this to exactly match the Authorized redirect URI you put in Google Cloud Console
+      OAUTH2_PROXY_REDIRECT_URL: "https://localhost/oauth2/callback"
+
+      # Pass user info downstream to our API via Headers
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
 
 volumes:
   postgres_data:
