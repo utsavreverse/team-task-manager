@@ -95,7 +95,8 @@ class Task(SQLModel, table=True):
 
     # This will map the relationships between models
     audits: list["Audit"] = Relationship(
-        back_populates="task", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="task",
+        sa_relationship_kwargs={"lazy": "selectin", "cascade": "all, delete-orphan"},
     )  # type: ignore
 
     # Map models for avoid the errors
