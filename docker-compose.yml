@@ -107,6 +107,8 @@ services:
     <<: *app-base
     container_name: task-manager-celery-flower
     command: celery -A src.worker.celery_app flower --port=5555 --url_prefix=flower
+    environment:
+      - FLOWER_BASIC_AUTH=${FLOWER_CREDENTIALS}
     depends_on:
       redis:
         condition: service_healthy
