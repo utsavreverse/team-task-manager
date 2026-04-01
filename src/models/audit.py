@@ -15,8 +15,8 @@ from src.models.task import Status
 # Specifying the type checking for the User and Task models to avoid circular imports
 # when defining relationships in the Audit model.
 if TYPE_CHECKING:
-    from models.user import User
-    from models.task import Task
+    from src.models.user import User
+    from src.models.task import Task
 
 
 class Audit(SQLModel, table=True):
@@ -43,6 +43,7 @@ class Audit(SQLModel, table=True):
         It indicates which user made the change.
         """,
         foreign_key="user.id",
+        index=True,
     )
     # mapping with id of the task model
     task_id: UUID = Field(
@@ -52,6 +53,7 @@ class Audit(SQLModel, table=True):
         It indicates which task was changed.
         """,
         foreign_key="task.id",
+        index=True,
     )
     previous_status: Status | None = Field(
         title="Previous Status of the Task",
@@ -81,8 +83,8 @@ class Audit(SQLModel, table=True):
 
     # This will map the relationships between models
     user: Optional["User"] = Relationship(
-        back_populates="audits", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="audits", sa_relationship_kwargs={}
     )
     task: Optional["Task"] = Relationship(
-        back_populates="audits", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="audits", sa_relationship_kwargs={}
     )

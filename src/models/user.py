@@ -12,10 +12,10 @@ from uuid6 import uuid7
 # Specifying the type checking for the User model to avoid circular imports
 # when defining relationships in the Audit model.
 if TYPE_CHECKING:
-    from models.task import Task
-    from models.token import Token
-    from models.audit import Audit
-    from models.task_assignment import TaskAssignment
+    from src.models.task import Task
+    from src.models.token import Token
+    from src.models.audit import Audit
+    from src.models.task_assignment import TaskAssignment
 
 
 class Role(StrEnum):
@@ -70,6 +70,15 @@ class User(SQLModel, table=True):
         """,
         default=Role.member,
     )
+    is_deleted: bool = Field(
+        title="Is Deleted",
+        description="""
+        This field will indicate whether the user is deleted or not.
+        It is a boolean field that will store True if the user is deleted and False if it is active.
+        The default value of this field is False.
+        """,
+        default=False,
+    )
 
     # This will map foreign keys, add this to avoid errors
 
@@ -78,7 +87,6 @@ class User(SQLModel, table=True):
         back_populates="creator",
         sa_relationship_kwargs={
             "foreign_keys": "[Task.created_by_id]",
-            "lazy": "selectin",
         },
     )
     # New task assignments track!
@@ -86,15 +94,20 @@ class User(SQLModel, table=True):
         back_populates="user",
         sa_relationship_kwargs={
             "foreign_keys": "[TaskAssignment.user_id]",
-            "lazy": "selectin",
             "cascade": "all, delete-orphan",
+        },
+    )
+    assigned_by_me: list["TaskAssignment"] = Relationship(
+        back_populates="assigned_by",
+        sa_relationship_kwargs={
+            "foreign_keys": "[TaskAssignment.assigned_by_id]",
         },
     )
 
     # This will map the relationships between models
     tokens: list["Token"] = Relationship(
-        back_populates="user", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="user", sa_relationship_kwargs={}
     )  # type: ignore
     audits: list["Audit"] = Relationship(
-        back_populates="user", sa_relationship_kwargs={"lazy": "selectin"}
+        back_populates="user", sa_relationship_kwargs={}
     )  # type: ignore

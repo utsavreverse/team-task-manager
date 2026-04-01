@@ -6,8 +6,8 @@ from uuid import UUID
 # Specifying the type checking for the User and Audit models to avoid circular imports
 # when defining relationships in the Audit model.
 if TYPE_CHECKING:
-    from models.user import User
-    from models.task import Task
+    from src.models.user import User
+    from src.models.task import Task
 
 
 class TaskAssignment(SQLModel, table=True):
@@ -31,6 +31,7 @@ class TaskAssignment(SQLModel, table=True):
         title="Assigned By ID",
         description="The ID of the users who assigned the task, single task may have multiple assigners.",
         foreign_key="user.id",
+        nullable=False,
     )
 
     # Relationships between tasks and users
@@ -41,12 +42,11 @@ class TaskAssignment(SQLModel, table=True):
         back_populates="assignments",
         sa_relationship_kwargs={
             "foreign_keys": "[TaskAssignment.user_id]",
-            "lazy": "selectin",
         },
     )
     assigned_by: "User" = Relationship(
+        back_populates="assigned_by_me",
         sa_relationship_kwargs={
             "foreign_keys": "[TaskAssignment.assigned_by_id]",
-            "lazy": "selectin",
-        }
+        },
     )

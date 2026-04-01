@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import StrEnum
 from sqlalchemy import Column, DateTime
 from sqlmodel import Field, SQLModel, Relationship
@@ -13,9 +13,9 @@ from uuid6 import uuid7
 # Specifying the type checking for the User and Audit models to avoid circular imports
 # when defining relationships in the Audit model.
 if TYPE_CHECKING:
-    from models.user import User
-    from models.audit import Audit
-    from models.task_assignment import TaskAssignment
+    from src.models.user import User
+    from src.models.audit import Audit
+    from src.models.task_assignment import TaskAssignment
 
 
 class Status(StrEnum):
@@ -82,6 +82,7 @@ class Task(SQLModel, table=True):
         It is a required field and cannot be null.
         """,
         foreign_key="user.id",
+        index=True,
     )
     due_date: datetime = Field(
         title="Due Date of the Task",
@@ -90,7 +91,8 @@ class Task(SQLModel, table=True):
         It will take the date and time value.
         It is a required field and cannot be null.
         """,
-        sa_column=Column(DateTime(timezone=True)),
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )
 
     # This will map the relationships between models

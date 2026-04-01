@@ -1,6 +1,6 @@
-from datetime import datetime
-from sqlalchemy import Column
-from sqlmodel import Field, SQLModel, Relationship, DateTime as SADateTime
+from datetime import datetime, timezone
+from sqlalchemy import Column, DateTime
+from sqlmodel import Field, SQLModel, Relationship
 from typing import TYPE_CHECKING, Optional
 from uuid import UUID
 
@@ -11,7 +11,7 @@ from uuid6 import uuid7
 # Specifying the type checking for the User model to avoid circular imports
 # when defining relationships in the Audit model.
 if TYPE_CHECKING:
-    from models.user import User
+    from src.models.user import User
 
 
 class Token(SQLModel, table=True):
@@ -63,7 +63,8 @@ class Token(SQLModel, table=True):
         This field will store the expiration time of the token.
         It is a required field and cannot be null.
         """,
-        sa_column=Column(SADateTime(timezone=True), nullable=False),
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
     )
 
     # This will map the relationships between models
