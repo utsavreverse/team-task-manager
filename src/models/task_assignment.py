@@ -31,13 +31,12 @@ class TaskAssignment(SQLModel, table=True):
         title="Assigned By ID",
         description="The ID of the users who assigned the task, single task may have multiple assigners.",
         foreign_key="user.id",
+        index=True,
         nullable=False,
     )
 
     # Relationships between tasks and users
-    task: "Task" = Relationship(
-        back_populates="assignments", sa_relationship_kwargs={"lazy": "selectin"}
-    )
+    task: "Task" = Relationship(back_populates="assignments")
     user: "User" = Relationship(
         back_populates="assignments",
         sa_relationship_kwargs={

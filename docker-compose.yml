@@ -13,6 +13,7 @@ x-app-base: &app-base
   volumes:
     - ./logs:/app/logs
     - ./src:/app/src
+    - ./alembic:/app/alembic
   logging:
     driver: "json-file"
     options:

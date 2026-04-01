@@ -38,6 +38,7 @@ class Token(SQLModel, table=True):
         It is a required field and cannot be null.
         """,
         foreign_key="user.id",
+        index=True,
     )
     jti: UUID = Field(
         title="JWT ID",
@@ -68,6 +69,4 @@ class Token(SQLModel, table=True):
     )
 
     # This will map the relationships between models
-    user: Optional["User"] = Relationship(
-        back_populates="tokens", sa_relationship_kwargs={"lazy": "selectin"}
-    )
+    user: Optional["User"] = Relationship(back_populates="tokens")

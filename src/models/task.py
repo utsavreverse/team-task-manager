@@ -56,6 +56,7 @@ class Task(SQLModel, table=True):
         This field will store the title of the task and will take string value,
         It is a required field and cannot be null.
         """,
+        max_length=255,
     )
     description: str | None = Field(
         title="Description of the Task",
@@ -64,6 +65,7 @@ class Task(SQLModel, table=True):
         It is an optional field and can be null.
         """,
         default=None,
+        max_length=1000,
     )
     status: Status = Field(
         title="Status of the Task",
@@ -98,18 +100,15 @@ class Task(SQLModel, table=True):
     # This will map the relationships between models
     audits: list["Audit"] = Relationship(
         back_populates="task",
-        sa_relationship_kwargs={"lazy": "selectin", "cascade": "all, delete-orphan"},
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
     )  # type: ignore
 
     # Map models for avoid the errors
     creator: Optional["User"] = Relationship(
         back_populates="created_tasks",
-        sa_relationship_kwargs={
-            "foreign_keys": "[Task.created_by_id]",
-            "lazy": "selectin",
-        },
+        sa_relationship_kwargs={"foreign_keys": "[Task.created_by_id]"},
     )
     assignments: list["TaskAssignment"] = Relationship(
         back_populates="task",
-        sa_relationship_kwargs={"lazy": "selectin", "cascade": "all, delete-orphan"},
+        sa_relationship_kwargs={"cascade": "all, delete-orphan"},
     )
