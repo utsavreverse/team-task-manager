@@ -151,6 +151,7 @@ async def update_task(
 
     db.add(task)
     await db.commit()
+    await db.refresh(task)
 
     if "status" in update_data and old_status != task.status:
         # Firing background job
@@ -161,7 +162,6 @@ async def update_task(
             new_status=task.status,
         )
 
-    await db.refresh(task)
     return task
 
 
@@ -188,8 +188,10 @@ async def assign_task(
 
     # Fetch Users to ensure all requested users are valid
 
-    # As a safer side checking if they all exist
-    user_stmt = select(User).where(User.id.in_(assignment.assignee_ids))
+    # As a safer side checking if they all exist and are not deleted
+    user_stmt = select(User).where(
+        User.id.in_(assignment.assignee_ids), User.is_deleted == False
+    )
     user_result = await db.exec(user_stmt)
     found_users = user_result.all()
 
@@ -205,26 +207,35 @@ async def assign_task(
     # Preserve current assignments, only add new ones
     current_assignee_ids = {a.user_id for a in task.assignments}
 
+    newly_assigned_uids = []
+
+    # Append all new assignments to the ORM model
     for uid in requested_ids:
         if uid not in current_assignee_ids:
             new_assignment = TaskAssignment(
                 task_id=task.id, user_id=uid, assigned_by_id=current_user.id
             )
             task.assignments.append(new_assignment)
+            newly_assigned_uids.append(uid)
 
-            user_email = next((u.email for u in found_users if u.id == uid), str(uid))
-            # Fire an email background job for EACH new assignee!
-            send_task_assignment_email.delay(
-                assignee_email=user_email,
-                assigner_email=current_user.email,
-                task_name=task.title,
-                due_date=task.due_date.isoformat(),
-                description=task.description,
-            )
-
+    # Commit all database changes at once
     db.add(task)
     await db.commit()
     await db.refresh(task)
+
+    # Fire background jobs for the successfully committed new assignments
+    for uid in newly_assigned_uids:
+        # found_users contains the users because it fetched earlier
+        user_email = next((u.email for u in found_users if u.id == uid), str(uid))
+
+        send_task_assignment_email.delay(
+            assignee_email=user_email,
+            assigner_email=current_user.email,
+            task_name=task.title,
+            due_date=task.due_date.isoformat(),
+            description=task.description,
+        )
+
     return task
 
 
@@ -265,13 +276,12 @@ async def unassign_task(
         )
 
     # Filter the assignments array to keep only the ones NOT in ids_to_remove
-    assignments_to_keep = []
-    for assignment in task.assignments:
-        if assignment.user_id in ids_to_remove:
-            # We must explicitly delete the row from the database
-            await db.delete(assignment)
-        else:
-            assignments_to_keep.append(assignment)
+    # Find assignments to KEEP
+    assignments_to_keep = [
+        assignment
+        for assignment in task.assignments
+        if assignment.user_id not in ids_to_remove
+    ]
 
     # Update the object's relationships
     task.assignments = assignments_to_keep

@@ -33,26 +33,28 @@ async def auth_throttler(request: Request):
     """
     Limits concurrent requests to auth endpoints, with a timeout safety net.
     """
-    
+
     semaphore = request.app.state.auth_semaphore
-    
+
     try:
         # Attempt to acquire the lock, but give up after timeout time
-        await asyncio.wait_for(semaphore.acquire(), timeout=settings.THROTTLE_TIMEOUT_SECONDS)
-        
+        await asyncio.wait_for(
+            semaphore.acquire(), timeout=settings.THROTTLE_TIMEOUT_SECONDS
+        )
+
         try:
             # Proceed to the endpoint logic if the lock is acquired successfully
             yield
-        
+
         finally:
             # Ensure the lock is ALWAYS released, even if the endpoint crashes
             semaphore.release()
-            
+
     except asyncio.TimeoutError:
         # If timeout time pass without getting the lock, reject the request
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="The authentication service is currently experiencing high traffic. Please try again in a few seconds."
+            detail="The authentication service is currently experiencing high traffic. Please try again in a few seconds.",
         )
 
 
@@ -108,7 +110,9 @@ async def login(
     """
 
     # Drag the user from the database using the email provided in the login request
-    stmt_verify = select(User).where(User.email == form_data.username)
+    stmt_verify = select(User).where(
+        User.email == form_data.username, User.is_deleted == False
+    )
     result_user = await db.exec(stmt_verify)
     user = result_user.first()
 
@@ -175,7 +179,9 @@ async def refresh(
     jti = UUID(payload["jti"])
 
     # Fetch the token from the database using the JTI and check if it exists and is not revoked
-    stmt = select(DBToken).where(DBToken.jti == jti)
+    stmt = (
+        select(DBToken).join(User).where(DBToken.jti == jti, User.is_deleted == False)
+    )
     result = await db.exec(stmt)
     existing_token = result.first()
 

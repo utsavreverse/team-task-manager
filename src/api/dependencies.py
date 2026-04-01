@@ -41,7 +41,9 @@ async def get_current_user(
     except (jwt.PyJWTError, ValueError):
         raise credentials_exception
 
-    result = await db.exec(select(User).where(User.id == user_id))
+    result = await db.exec(
+        select(User).where(User.id == user_id, User.is_deleted == False)
+    )
     user = result.first()
 
     if user is None:

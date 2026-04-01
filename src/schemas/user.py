@@ -27,6 +27,7 @@ class UserRead(BaseModel):
     id: UUID
     email: EmailStr
     role: Role
+    is_deleted: bool
 
 
 class UserRoleUpdate(BaseModel):

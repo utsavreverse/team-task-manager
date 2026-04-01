@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
+from datetime import datetime
 
 from src.api.dependencies import require_auth_manager
 from src.db.session import get_db
@@ -51,8 +52,12 @@ async def delete_user(
                 detail="Not have the enough permission to perform this action",
             )
 
-    # Perform the deletion
-    await db.delete(user_to_delete)
+    # Anonymize email and perform soft-delete
+    timestamp = int(datetime.now().timestamp())
+    user_to_delete.email = f"deleted_{timestamp}_{user_to_delete.email}"
+    user_to_delete.is_deleted = True
+
+    db.add(user_to_delete)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -79,6 +84,12 @@ async def assign_role(
     target_user = result.first()
 
     if not target_user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
+        )
+
+    # Prevent modifying deleted users
+    if target_user.is_deleted:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="User not found"
         )
