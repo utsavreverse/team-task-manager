@@ -36,3 +36,23 @@ class UserRoleUpdate(BaseModel):
     """
 
     role: Role
+
+
+class UserPasswordReset(BaseModel):
+    """
+    Schema for a user to reset their own password
+    """
+
+    old_password: str = Field(description="User's current password")
+    # bcypt can only encrypt the password upto 72 chars and truncate after it
+    new_password: PasswordStrength = Field(
+        min_length=8, max_length=72, description="User's new password"
+    )
+
+
+class UserForgotPassword(BaseModel):
+    """
+    Schema for a user to request a forgot password email
+    """
+
+    email: EmailStr = Field(description="User's email address")

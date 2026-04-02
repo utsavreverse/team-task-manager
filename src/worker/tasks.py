@@ -217,3 +217,37 @@ def api_health_status(self):
     except Exception as exc:
         logger.error("Failed to check API health status, retrying ...", error=str(exc))
         raise self.retry(exc=exc, countdown=60)
+
+
+@celery_app.task(name="tasks.send_temporary_password_email", bind=True, max_retries=3)
+def send_temporary_password_email(self, email: str, raw_password: str):
+    """
+    Background job to send an HTML email containing a temporary password.
+    It catches exceptions and retries up to 3 times.
+    """
+
+    try:
+        template_path = settings.RESET_PASSWORD_TEMPLATE_PATH
+
+        with open(template_path, "r", encoding="utf-8") as file:
+            html_string = file.read()
+
+        template = Template(html_string)
+        html_content = template.render(password=raw_password)
+
+        send_email(
+            subject="Your Temporary Password",
+            recipient=email,
+            html_content=html_content,
+            text_content=f"Your temporary password is: {raw_password}. Please login and change it immediately.",
+        )
+        logger.info(f"Temporary password email successfully sent", recipient=email)
+        return f"Temporary password email successfully sent to {email}."
+
+    except Exception as exc:
+        logger.error(
+            "Failed to send temporary password email, retrying...",
+            error=str(exc),
+            recipient=email,
+        )
+        raise self.retry(exc=exc, countdown=3)

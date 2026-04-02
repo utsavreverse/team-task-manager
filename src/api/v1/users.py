@@ -4,10 +4,18 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
 from datetime import datetime
 
-from src.api.dependencies import require_auth_manager
+from src.api.dependencies import require_auth_manager, get_current_user
+from src.core.security import verify_password, get_password_hash
 from src.db.session import get_db
 from src.models.user import User, Role
-from src.schemas.user import UserRead, UserRoleUpdate
+from src.schemas.user import (
+    UserRead,
+    UserRoleUpdate,
+    UserPasswordReset,
+    UserForgotPassword,
+)
+from src.utils.password import generate_secure_password
+from src.worker.tasks import send_temporary_password_email
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -122,3 +130,63 @@ async def assign_role(
     await db.refresh(target_user)
 
     return target_user
+
+
+@router.post("/reset-password", status_code=status.HTTP_200_OK)
+async def reset_password(
+    data: UserPasswordReset,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Endpoint for users to reset their own password.
+    Requires the current password to verify identity.
+    """
+
+    # Verify old password
+    if not verify_password(data.old_password, current_user.password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Incorrect old password",
+        )
+
+    # Hash new password and update
+    current_user.password = get_password_hash(data.new_password)
+    db.add(current_user)
+    await db.commit()
+
+    return {"message": "Password updated successfully"}
+
+
+@router.post("/forgot-password", status_code=status.HTTP_202_ACCEPTED)
+async def forgot_password(
+    data: UserForgotPassword,
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Open endpoint to request a password reset email.
+    Generates a secure temporary password and sends it via email if the user exists.
+    Always returns a generic response to prevent email enumeration.
+    """
+
+    # Look up user by email
+    stmt = select(User).where(User.email == data.email, User.is_deleted == False)
+    result = await db.exec(stmt)
+    target_user = result.first()
+
+    if target_user:
+        # Generate a new temporary password
+        temp_password = generate_secure_password()
+
+        # Hash and update in database
+        target_user.password = get_password_hash(temp_password)
+        db.add(target_user)
+        await db.commit()
+
+        # Dispatch background task to send the email
+        send_temporary_password_email.delay(target_user.email, temp_password)
+
+    # Generic success message
+    return {
+        "message": "If an account with that email exists, a temporary password has been sent."
+    }
