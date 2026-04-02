@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status, Response
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 from uuid import UUID
+from sqlalchemy.orm import selectinload
 
 from src.api.dependencies import get_current_user, require_auth_manager
 from src.db.session import get_db
@@ -34,7 +35,10 @@ async def create_task(
 
     db.add(new_task)
     await db.commit()
-    await db.refresh(new_task)
+    
+    stmt = select(Task).where(Task.id == new_task.id).options(selectinload(Task.assignments))
+    new_task = (await db.exec(stmt)).unique().first()
+    
     return new_task
 
 
@@ -54,16 +58,16 @@ async def list_tasks(
         # Fetch only tasks where the member has a TaskAssignment associated with it
         stmt = select(Task).where(
             Task.assignments.any(TaskAssignment.user_id == current_user.id)
-        )
+        ).options(selectinload(Task.assignments))
     elif current_user.role == Role.manager:
         # Fetch tasks where the manager is either the assigner or assignee
         stmt = select(Task).where(
             (Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id))
             | (Task.assignments.any(TaskAssignment.user_id == current_user.id))
             | (Task.created_by_id == current_user.id)
-        )
+        ).options(selectinload(Task.assignments))
     else:
-        stmt = select(Task)
+        stmt = select(Task).options(selectinload(Task.assignments))
 
     result = await db.exec(stmt)
     return result.unique().all()
@@ -82,7 +86,7 @@ async def list_assigned_tasks(
     # Managers/Admins see tasks they assigned to other people
     stmt = select(Task).where(
         Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id)
-    )
+    ).options(selectinload(Task.assignments))
 
     result = await db.exec(stmt)
     return result.unique().all()
@@ -103,9 +107,9 @@ async def update_task(
     - Managers and Admins can update any task and set any status.
     """
 
-    stmt = select(Task).where(Task.id == task_id)
+    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
     result = await db.exec(stmt)
-    task = result.first()
+    task = result.unique().first()
 
     if not task:
         raise HTTPException(
@@ -151,7 +155,9 @@ async def update_task(
 
     db.add(task)
     await db.commit()
-    await db.refresh(task)
+    
+    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    task = (await db.exec(stmt)).unique().first()
 
     if "status" in update_data and old_status != task.status:
         # Firing background job
@@ -177,9 +183,9 @@ async def assign_task(
     """
 
     # Fetch Task
-    stmt = select(Task).where(Task.id == task_id)
+    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
     result = await db.exec(stmt)
-    task = result.first()
+    task = result.unique().first()
 
     if not task:
         raise HTTPException(
@@ -221,7 +227,9 @@ async def assign_task(
     # Commit all database changes at once
     db.add(task)
     await db.commit()
-    await db.refresh(task)
+    
+    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    task = (await db.exec(stmt)).unique().first()
 
     # Fire background jobs for the successfully committed new assignments
     for uid in newly_assigned_uids:
@@ -250,9 +258,9 @@ async def unassign_task(
     This endpoint allows Managers and Admins to unassign users from a task.
     """
 
-    stmt = select(Task).where(Task.id == task_id)
+    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
     result = await db.exec(stmt)
-    task = result.first()
+    task = result.unique().first()
 
     if not task:
         raise HTTPException(
@@ -288,7 +296,9 @@ async def unassign_task(
 
     db.add(task)
     await db.commit()
-    await db.refresh(task)
+    
+    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    task = (await db.exec(stmt)).unique().first()
 
     return task
 
