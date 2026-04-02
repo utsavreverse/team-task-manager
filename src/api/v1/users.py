@@ -144,14 +144,14 @@ async def reset_password(
     """
 
     # Verify old password
-    if not verify_password(data.old_password, current_user.password):
+    if not verify_password(data.old_password, current_user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect old password",
         )
 
     # Hash new password and update
-    current_user.password = get_password_hash(data.new_password)
+    current_user.hashed_password = get_password_hash(data.new_password)
     db.add(current_user)
     await db.commit()
 
@@ -179,7 +179,7 @@ async def forgot_password(
         temp_password = generate_secure_password()
 
         # Hash and update in database
-        target_user.password = get_password_hash(temp_password)
+        target_user.hashed_password = get_password_hash(temp_password)
         db.add(target_user)
         await db.commit()
 

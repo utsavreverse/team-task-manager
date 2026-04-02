@@ -164,4 +164,5 @@ def mock_celery(monkeypatch):
     monkeypatch.setattr("src.worker.tasks.send_task_assignment_email.delay", mock_delay)
     monkeypatch.setattr("src.worker.tasks.create_audit_log_entry.delay", mock_delay)
     monkeypatch.setattr("src.worker.tasks.send_daily_digest.delay", mock_delay)
+    monkeypatch.setattr("src.worker.tasks.send_temporary_password_email.delay", mock_delay)
     return mock_delay
