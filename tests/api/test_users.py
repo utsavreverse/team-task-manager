@@ -133,12 +133,13 @@ async def test_manager_cannot_modify_admin(
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_reset_password_success(client: AsyncClient, member_headers: dict):
     """Test successful password reset."""
     response = await client.post(
         "/users/reset-password",
         headers=member_headers,
-        json={"old_password": "MemberPass123!", "new_password": "NewStrong!Pass123"}
+        json={"old_password": "MemberPass123!", "new_password": "NewStrong!Pass123"},
     )
     assert response.status_code == 200
     assert response.json()["message"] == "Password updated successfully"
@@ -150,7 +151,7 @@ async def test_reset_password_incorrect_old(client: AsyncClient, member_headers:
     response = await client.post(
         "/users/reset-password",
         headers=member_headers,
-        json={"old_password": "WrongPassword123!", "new_password": "NewStrong!Pass123"}
+        json={"old_password": "WrongPassword123!", "new_password": "NewStrong!Pass123"},
     )
     assert response.status_code == 400
     assert response.json()["detail"] == "Incorrect old password"
@@ -162,17 +163,17 @@ async def test_reset_password_weak_new(client: AsyncClient, member_headers: dict
     response = await client.post(
         "/users/reset-password",
         headers=member_headers,
-        json={"old_password": "MemberPass123!", "new_password": "weak"}
+        json={"old_password": "MemberPass123!", "new_password": "weak"},
     )
     assert response.status_code == 422
 
 
 @pytest.mark.asyncio
+@pytest.mark.healthcheck
 async def test_forgot_password_success(client: AsyncClient, member_user, mock_celery):
     """Test forgot password with valid email queues celery task."""
     response = await client.post(
-        "/users/forgot-password",
-        json={"email": member_user.email}
+        "/users/forgot-password", json={"email": member_user.email}
     )
     assert response.status_code == 202
     assert "temporary password has been sent" in response.json()["message"]
@@ -184,10 +185,8 @@ async def test_forgot_password_not_found(client: AsyncClient, mock_celery):
     """Test forgot password with invalid email returns 202 but does not queue task."""
     mock_celery.reset_mock()
     response = await client.post(
-        "/users/forgot-password",
-        json={"email": "nonexistent@example.com"}
+        "/users/forgot-password", json={"email": "nonexistent@example.com"}
     )
     assert response.status_code == 202
     assert "temporary password has been sent" in response.json()["message"]
     mock_celery.assert_not_called()
-

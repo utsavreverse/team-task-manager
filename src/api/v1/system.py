@@ -14,8 +14,13 @@ from src.db.session import get_db
 from src.models.task import Task, Status
 from src.models.user import User
 
+# Load settings
 settings = get_settings()
+
+# Initialize structlog logger for structured logging
 logger = structlog.get_logger()
+
+# Create the API router for system endpoints
 router = APIRouter(prefix="/system", tags=["system"])
 
 # To track app uptime
@@ -55,25 +60,32 @@ async def health_check(session: AsyncSession = Depends(get_db)):
 
     # API Check
     try:
+        # Check the latest API test results stored in Redis to determine API health
         raw = await redis_client.get(str(settings.REDIS_KEY_HEALTH))
+
         if raw:
+            # If we have test results, parse them and determine API health based on the status and age of the results
             tests_status = json.loads(raw)
             health["details"]["api_tests"] = tests_status
             status_check = tests_status.get("status")
             last_run_at = tests_status.get("last_run_at")
 
+            # If the latest test run did not pass, mark API as unhealthy
             if status_check != "pass":
                 health["status"] = "unhealthy"
 
+            # If the latest test run is too old, mark API as unhealthy due to stale results
             if last_run_at:
                 dt = datetime.fromisoformat(last_run_at)
                 age = datetime.now(timezone.utc) - dt
                 if age > settings.HEALTH_TESTS_MAX_AGE:
                     health["details"]["api_tests"]["stale"] = True
 
+        # If we don't have any test results, we can't determine API health, so we mark it as unknown
         else:
             health["details"]["api_tests"] = {"status": "unknown"}
-    
+
+    # If there's an error reading from Redis, log the error and mark API health as unknown
     except Exception as e:
         logger.error("Failed to read API test health from Redis", error=str(e))
         health["details"]["api_tests"] = {"status": "unknown"}

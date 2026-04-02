@@ -28,10 +28,12 @@ async def lifespan(app: FastAPI):
     await init_rate_limiter()
     # Initialize the auth semaphore for throttling
     app.state.auth_semaphore = asyncio.Semaphore(settings.AUTH_CONCURRENCY_LIMIT)
+
     try:
-        yield
+        yield  # The app will run and handle requests until it is shut down
+
     finally:
-        await FastAPILimiter.close()
+        await FastAPILimiter.close()  # Clean up the rate limiter's Redis connection when the app is shutting down
 
 
 def create_app() -> FastAPI:
@@ -39,6 +41,7 @@ def create_app() -> FastAPI:
     # Run the structlog setup before the app starts handling requests
     setup_logging()
 
+    # Create the FastAPI app instance with metadata and the defined lifespan for startup/shutdown events
     app = FastAPI(
         title=str(settings.PROJECT_NAME),
         version=str(settings.VERSION),

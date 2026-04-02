@@ -9,7 +9,7 @@ from src.core.security import TokenType, decode_token
 from src.db.session import get_db
 from src.models.user import User, Role
 
-
+# Create instance of OAuth2PasswordBearer to be used in the get_current_user dependency
 auth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
@@ -22,6 +22,7 @@ async def get_current_user(
     invalid or expired, it will raise an HTTPException with status code.
     """
 
+    # Define the exception to be raised in case of any issues with the token
     credentials_exception = HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Could not validate credentials",
@@ -29,8 +30,11 @@ async def get_current_user(
     )
 
     try:
+        # Decode the token to get the payload and extract the user id from the "sub" field in the payload
         payload = decode_token(token, type=TokenType.access)
         user_id_str = payload.get("sub")
+
+        # If the "sub" field is missing in the token payload, we cannot identify the user, so we raise an exception
         if user_id_str is None:
             raise credentials_exception
 
@@ -41,11 +45,13 @@ async def get_current_user(
     except (jwt.PyJWTError, ValueError):
         raise credentials_exception
 
+    # Fetch the user from the database using the extracted user id and check if the user exists and is not marked as deleted
     result = await db.exec(
         select(User).where(User.id == user_id, User.is_deleted == False)
     )
     user = result.first()
 
+    # If the user does not exist or is marked as deleted, we raise an exception indicating that the credentials are invalid
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found"
@@ -61,6 +67,7 @@ async def require_auth_admin(current_user: User = Depends(get_current_user)) -> 
     with status code 403. If the user is an admin, it will return the user object.
     """
 
+    # Check if the current user's role is admin, if not raise an exception
     if current_user.role != Role.admin:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -76,6 +83,7 @@ async def require_auth_manager(current_user: User = Depends(get_current_user)) -
     Admin role is also added in this one.
     """
 
+    # Check if the current user's role is manager or admin, if not raise an exception
     if current_user.role not in [Role.admin, Role.manager]:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

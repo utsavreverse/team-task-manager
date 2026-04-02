@@ -83,7 +83,7 @@ async def client(db_session) -> AsyncGenerator[AsyncClient, None]:
     mock_redis.eval = AsyncMock(return_value=1)
     mock_redis.close = AsyncMock() 
 
-    # Patch the rate limiter initialization BEFORE starting the app
+    # Patch the rate limiter initialization before starting the app
     # This prevents the lifespan from trying to connect to real Redis and crashing
     with patch("src.main.init_rate_limiter", new_callable=AsyncMock):
         

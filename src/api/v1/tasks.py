@@ -12,7 +12,7 @@ from src.models.user import User, Role
 from src.schemas.task import TaskCreate, TaskRead, TaskUpdate, TaskAssign
 from src.worker.tasks import create_audit_log_entry, send_task_assignment_email
 
-
+# Create the API router for task endpoints
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
@@ -33,12 +33,18 @@ async def create_task(
     # Dictionary dump to the Task model and set the assigned by id to current user id
     new_task = Task(**task_in.model_dump(), created_by_id=current_user.id)
 
+    # Add the new task to the database session and commit to save it
     db.add(new_task)
     await db.commit()
-    
-    stmt = select(Task).where(Task.id == new_task.id).options(selectinload(Task.assignments))
+
+    # Refresh the instance to get the generated ID and other default fields
+    stmt = (
+        select(Task)
+        .where(Task.id == new_task.id)
+        .options(selectinload(Task.assignments))
+    )
     new_task = (await db.exec(stmt)).unique().first()
-    
+
     return new_task
 
 
@@ -56,19 +62,29 @@ async def list_tasks(
 
     if current_user.role == Role.member:
         # Fetch only tasks where the member has a TaskAssignment associated with it
-        stmt = select(Task).where(
-            Task.assignments.any(TaskAssignment.user_id == current_user.id)
-        ).options(selectinload(Task.assignments))
+        stmt = (
+            select(Task)
+            .where(Task.assignments.any(TaskAssignment.user_id == current_user.id))
+            .options(selectinload(Task.assignments))
+        )
+
     elif current_user.role == Role.manager:
         # Fetch tasks where the manager is either the assigner or assignee
-        stmt = select(Task).where(
-            (Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id))
-            | (Task.assignments.any(TaskAssignment.user_id == current_user.id))
-            | (Task.created_by_id == current_user.id)
-        ).options(selectinload(Task.assignments))
+        stmt = (
+            select(Task)
+            .where(
+                (Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id))
+                | (Task.assignments.any(TaskAssignment.user_id == current_user.id))
+                | (Task.created_by_id == current_user.id)
+            )
+            .options(selectinload(Task.assignments))
+        )
+
     else:
+        # Admins can see all tasks
         stmt = select(Task).options(selectinload(Task.assignments))
 
+    # Execute the query and return the results
     result = await db.exec(stmt)
     return result.unique().all()
 
@@ -84,10 +100,13 @@ async def list_assigned_tasks(
     """
 
     # Managers/Admins see tasks they assigned to other people
-    stmt = select(Task).where(
-        Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id)
-    ).options(selectinload(Task.assignments))
+    stmt = (
+        select(Task)
+        .where(Task.assignments.any(TaskAssignment.assigned_by_id == current_user.id))
+        .options(selectinload(Task.assignments))
+    )
 
+    # Execute the query and return the results
     result = await db.exec(stmt)
     return result.unique().all()
 
@@ -107,10 +126,14 @@ async def update_task(
     - Managers and Admins can update any task and set any status.
     """
 
-    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    # Fetch the task from the database using the provided task_id, and include the assignments in the query
+    stmt = (
+        select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    )
     result = await db.exec(stmt)
     task = result.unique().first()
 
+    # If no such task exists return 404
     if not task:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
@@ -149,14 +172,19 @@ async def update_task(
 
     old_status = task.status
 
+    # Update the task's attributes based on the provided data, excluding any unset fields
     update_data = task_update.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(task, key, value)
 
+    # Add the updated task to the database session and commit to save changes
     db.add(task)
     await db.commit()
-    
-    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+
+    # Refetch the task to get the updated data along with the relationships
+    stmt = (
+        select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    )
     task = (await db.exec(stmt)).unique().first()
 
     if "status" in update_data and old_status != task.status:
@@ -183,10 +211,13 @@ async def assign_task(
     """
 
     # Fetch Task
-    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    stmt = (
+        select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    )
     result = await db.exec(stmt)
     task = result.unique().first()
 
+    # If no such task exists return 404
     if not task:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
@@ -204,6 +235,7 @@ async def assign_task(
     # De duplication using set
     requested_ids = set(assignment.assignee_ids)
 
+    # If the number of found users is not equal to the number of requested IDs, it means one or more IDs are invalid
     if len(found_users) != len(requested_ids):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -213,6 +245,7 @@ async def assign_task(
     # Preserve current assignments, only add new ones
     current_assignee_ids = {a.user_id for a in task.assignments}
 
+    # Keep track of which users are newly assigned so we can fire background jobs for them after commit
     newly_assigned_uids = []
 
     # Append all new assignments to the ORM model
@@ -227,8 +260,10 @@ async def assign_task(
     # Commit all database changes at once
     db.add(task)
     await db.commit()
-    
-    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+
+    stmt = (
+        select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    )
     task = (await db.exec(stmt)).unique().first()
 
     # Fire background jobs for the successfully committed new assignments
@@ -258,10 +293,14 @@ async def unassign_task(
     This endpoint allows Managers and Admins to unassign users from a task.
     """
 
-    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    # Fetch Task
+    stmt = (
+        select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    )
     result = await db.exec(stmt)
     task = result.unique().first()
 
+    # If no such task exists return 404
     if not task:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
@@ -284,7 +323,7 @@ async def unassign_task(
         )
 
     # Filter the assignments array to keep only the ones NOT in ids_to_remove
-    # Find assignments to KEEP
+    # Find assignments to keep
     assignments_to_keep = [
         assignment
         for assignment in task.assignments
@@ -294,10 +333,14 @@ async def unassign_task(
     # Update the object's relationships
     task.assignments = assignments_to_keep
 
+    # Commit all database changes at once
     db.add(task)
     await db.commit()
-    
-    stmt = select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+
+    # Refetch the task to get the updated data along with the relationships
+    stmt = (
+        select(Task).where(Task.id == task_id).options(selectinload(Task.assignments))
+    )
     task = (await db.exec(stmt)).unique().first()
 
     return task
@@ -313,6 +356,7 @@ async def delete_task(
     This endpoint allows Managers and Admins to delete a task.
     """
 
+    # Fetch the task from the database using the provided task_id
     stmt = select(Task).where(Task.id == task_id)
     result = await db.exec(stmt)
     task = result.first()
@@ -323,6 +367,7 @@ async def delete_task(
             status_code=status.HTTP_404_NOT_FOUND, detail="Task not found"
         )
 
+    # Deleting a task should also delete all its assignments due to the cascade delete rule defined in the ORM model
     await db.delete(task)
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -6,7 +6,7 @@ from src.api.dependencies import require_auth_admin
 from src.models.user import User
 from src.worker.celery_app import celery_app
 
-
+# Create the API router for job endpoints
 router = APIRouter(prefix="/jobs", tags=["jobs"])
 
 

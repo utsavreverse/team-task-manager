@@ -7,7 +7,7 @@ import os
 
 from src.core.config import get_settings
 
-
+# Load settings
 settings = get_settings()
 
 

@@ -17,6 +17,7 @@ from src.schemas.user import (
 from src.utils.password import generate_secure_password
 from src.worker.tasks import send_temporary_password_email
 
+# Create the API router for user endpoints
 router = APIRouter(prefix="/users", tags=["users"])
 
 
@@ -65,8 +66,10 @@ async def delete_user(
     user_to_delete.email = f"deleted_{timestamp}_{user_to_delete.email}"
     user_to_delete.is_deleted = True
 
+    # Save changes to the database
     db.add(user_to_delete)
     await db.commit()
+
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

@@ -37,8 +37,10 @@ def create_access_token(subject: UUID, expires_delta: timedelta | None = None) -
     expiration time defined in the settings."""
 
     if expires_delta is not None:
+        # If the expiration time is provided as a parameter, we use that to calculate the expiration time of the token
         expiration_time = datetime.now(timezone.utc) + expires_delta
     else:
+        # If the expiration time is not provided, we use the default expiration time defined in the settings
         expiration_time = datetime.now(timezone.utc) + timedelta(
             minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
         )
@@ -61,8 +63,10 @@ def create_refresh_token(subject: UUID, expires_delta: timedelta | None = None) 
     expiration time defined in the settings."""
 
     if expires_delta is not None:
+        # If the expiration time is provided as a parameter, we use that to calculate the expiration time of the token
         expiration_time = datetime.now(timezone.utc) + expires_delta
     else:
+        # If the expiration time is not provided, we use the default expiration time defined in the settings
         expiration_time = datetime.now(timezone.utc) + timedelta(
             days=settings.REFRESH_TOKEN_EXPIRE_DAYS
         )
@@ -85,6 +89,7 @@ def decode_token(token: str, type: TokenType | None = None) -> dict:
     If the token is valid and of the expected type, it returns the payload as a dictionary.
     And if the token is invalid or expired, it raises an exception."""
 
+    # Select the appropriate secret key based on the token type (access or refresh) for decoding the token
     secret = (
         settings.JWT_SECRET_REFRESH
         if type == TokenType.refresh
@@ -92,8 +97,10 @@ def decode_token(token: str, type: TokenType | None = None) -> dict:
     )
 
     try:
+        # Decode the token using the selected secret key and the specified algorithm, and get the payload
         payload = jwt.decode(token, secret, algorithms=[settings.JWT_ALGORITHM])
 
+        # Check for all the token validations and if passes return the payload, otherwise raise an exception
         if type is not None and payload["type"] != type:
             raise jwt.InvalidTokenError("Token type mismatch")
         else:

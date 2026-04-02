@@ -2,7 +2,7 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 import structlog
 
-
+# Initialize structlog logger for structured logging
 logger = structlog.get_logger()
 
 

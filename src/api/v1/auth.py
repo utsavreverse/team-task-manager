@@ -23,9 +23,10 @@ from src.models.user import User
 from src.schemas.user import UserCreate, UserRead
 from src.schemas.token import Token
 
-
+# Create the API router for authentication endpoints
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+# Load settings
 settings = get_settings()
 
 
@@ -47,7 +48,7 @@ async def auth_throttler(request: Request):
             yield
 
         finally:
-            # Ensure the lock is ALWAYS released, even if the endpoint crashes
+            # Ensure the lock is always released, even if the endpoint crashes
             semaphore.release()
 
     except asyncio.TimeoutError:
